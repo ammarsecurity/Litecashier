@@ -21,8 +21,8 @@ public static class WebBrowserReceiptPrinter
         {
             try
             {
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
+                try { Application.EnableVisualStyles(); } catch { /* already enabled */ }
+                try { Application.SetCompatibleTextRenderingDefault(false); } catch { /* already set */ }
 
                 var form = new WebBrowserPrintForm(html, printerName, result =>
                 {

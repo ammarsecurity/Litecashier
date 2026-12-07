@@ -156,12 +156,12 @@ namespace RestaurantPOS.Controllers
                     EmployeeId = employee.Id,
                     Amount = amount,
                     RemainingAmount = amount,
-                    Date = (request.Date ?? DateTime.UtcNow).Date,
+                    Date = (request.Date ?? DateTime.Now).Date,
                     Notes = request.Notes?.Trim(),
                     IsClosed = false,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
                 _db.EmployeeAdvances.Add(advance);
@@ -211,7 +211,7 @@ namespace RestaurantPOS.Controllers
 
                 advance.IsClosed = true;
                 advance.RemainingAmount = 0;
-                advance.UpdateDate = DateTime.UtcNow;
+                advance.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync();
 
                 return Ok(new GlobalResponse<EmployeeAdvance>
@@ -263,7 +263,7 @@ namespace RestaurantPOS.Controllers
                 }
 
                 advance.IsDeleted = true;
-                advance.UpdateDate = DateTime.UtcNow;
+                advance.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync();
 
                 return Ok(new GlobalResponse<object>

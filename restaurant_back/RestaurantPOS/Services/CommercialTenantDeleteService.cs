@@ -34,7 +34,7 @@ public class CommercialTenantDeleteService : ICommercialTenantDeleteService
 
     public async Task PurgeAllExceptPrimaryAdminAsync(CancellationToken cancellationToken = default)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var nonAdminUserIds = await _db.Users
             .Where(u => u.Id != PrimaryAdminUserId)
             .Select(u => u.Id)
@@ -265,7 +265,7 @@ public class CommercialTenantDeleteService : ICommercialTenantDeleteService
             "Tables",
             cancellationToken);
 
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
 
         var strategy = _db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>

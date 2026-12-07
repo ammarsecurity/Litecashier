@@ -38,7 +38,7 @@ public class SystemBackupService : ISystemBackupService
         var manifest = new BackupManifest
         {
             Version = 1,
-            CreatedAtUtc = DateTime.UtcNow,
+            CreatedAtUtc = DateTime.Now,
             Database = builder.Database,
             Provider = "mysql",
         };
@@ -126,7 +126,7 @@ public class SystemBackupService : ISystemBackupService
         CancellationToken cancellationToken)
     {
         await writer.WriteLineAsync("-- Litecashier system backup");
-        await writer.WriteLineAsync($"-- Generated (UTC): {DateTime.UtcNow:O}");
+        await writer.WriteLineAsync($"-- Generated (UTC): {DateTime.Now:O}");
         await writer.WriteLineAsync("SET NAMES utf8mb4;");
         await writer.WriteLineAsync("SET FOREIGN_KEY_CHECKS=0;");
         await writer.WriteLineAsync("SET UNIQUE_CHECKS=0;");

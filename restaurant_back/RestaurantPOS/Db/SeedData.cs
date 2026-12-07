@@ -45,8 +45,8 @@ namespace RestaurantPOS.Db
                         {
                             Name = name,
                             InsertByUserId = commercialUserId,
-                            InsertDate = DateTime.UtcNow,
-                            UpdateDate = DateTime.UtcNow,
+                            InsertDate = DateTime.Now,
+                            UpdateDate = DateTime.Now,
                             IsForAll = false,
                             IsDeleted = false
                         });
@@ -153,8 +153,8 @@ namespace RestaurantPOS.Db
                             IsAvailable = true,
                             Tags = tag.Name,
                             InsertByUserId = commercialUserId,
-                            InsertDate = DateTime.UtcNow,
-                            UpdateDate = DateTime.UtcNow,
+                            InsertDate = DateTime.Now,
+                            UpdateDate = DateTime.Now,
                             IsDeleted = false
                         });
                     }
@@ -191,8 +191,8 @@ namespace RestaurantPOS.Db
                             Zone = t.zone,
                             Status = "Available",
                             InsertByUserId = commercialUserId,
-                            InsertDate = DateTime.UtcNow,
-                            UpdateDate = DateTime.UtcNow,
+                            InsertDate = DateTime.Now,
+                            UpdateDate = DateTime.Now,
                             IsDeleted = false
                         });
                     }
@@ -219,10 +219,10 @@ namespace RestaurantPOS.Db
                         NumberOfGuests = 4,
                         TableId = tableId,
                         Status = "Confirmed",
-                        ReservationDateTime = DateTime.UtcNow.AddDays(1).AddHours(7),
+                        ReservationDateTime = DateTime.Now.AddDays(1).AddHours(7),
                         InsertByUserId = commercialUserId,
-                        InsertDate = DateTime.UtcNow,
-                        UpdateDate = DateTime.UtcNow,
+                        InsertDate = DateTime.Now,
+                        UpdateDate = DateTime.Now,
                         IsDeleted = false
                     });
 

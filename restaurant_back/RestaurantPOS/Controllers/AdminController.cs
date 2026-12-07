@@ -126,8 +126,8 @@ namespace RestaurantPOS.Controllers
         }
 
         /// <summary>
-        /// تحويل تاريخ البداية/النهاية من الواجهة (يوم تقويمي) إلى نطاق UTC [from, to) لمقارنة <see cref="CustomerOrder.InsertDate"/> المخزَّنة بـ UtcNow.
-        /// يدعم start فقط (يوم واحد) أو start+end.
+        /// نطاق يوم تقويمي [from, to) بتوقيت السيرفر المحلي لمقارنة <see cref="CustomerOrder.InsertDate"/> المخزَّنة بـ DateTime.Now.
+        /// يدعم start فقط أو end فقط أو الاثنين.
         /// </summary>
         private TimeZoneInfo ResolveBusinessTimeZone()
         {
@@ -158,8 +158,8 @@ namespace RestaurantPOS.Controllers
 
         private DateTime GetBusinessLocalToday()
         {
-            var tz = ResolveBusinessTimeZone();
-            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).Date;
+            // وقت ساعة ويندوز على السيرفر (اضبطها على العراق في المثبّت)
+            return DateTime.Today;
         }
 
         private bool TryGetOrderInsertUtcRange(DateTime? startDate, DateTime? endDate, out DateTime fromUtc, out DateTime toUtcExclusive)
@@ -170,8 +170,8 @@ namespace RestaurantPOS.Controllers
             if (!startDate.HasValue && !endDate.HasValue)
                 return false;
 
-            // Date-only query params may bind as UTC midnight; use calendar date only,
-            // then interpret the day in BusinessSettings:TimeZoneId (Asia/Baghdad).
+            // InsertDate يُحفظ بـ DateTime.Now (وقت السيرفر المحلي).
+            // الفلترة = يوم تقويمي على نفس الساعة، بدون تحويل UTC/Baghdad.
             DateTime startDay;
             DateTime endDay;
 
@@ -188,15 +188,11 @@ namespace RestaurantPOS.Controllers
             }
             else
             {
-                // endDate only → that single business day
                 startDay = endDay = endDate!.Value.Date;
             }
 
-            var tz = ResolveBusinessTimeZone();
-            var localStart = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
-            var localEndExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
-            fromUtc = TimeZoneInfo.ConvertTimeToUtc(localStart, tz);
-            toUtcExclusive = TimeZoneInfo.ConvertTimeToUtc(localEndExclusive, tz);
+            fromUtc = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
+            toUtcExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
             return true;
         }
 
@@ -555,7 +551,7 @@ namespace RestaurantPOS.Controllers
             var businessToday = GetBusinessLocalToday();
             if (!TryGetOrderInsertUtcRange(businessToday, businessToday, out var fromUtc, out var toUtcExclusive))
             {
-                fromUtc = DateTime.UtcNow.Date;
+                fromUtc = DateTime.Now.Date;
                 toUtcExclusive = fromUtc.AddDays(1);
             }
 
@@ -1344,7 +1340,7 @@ namespace RestaurantPOS.Controllers
                 {
                     targetUser.IsDeleted = true;
                     targetUser.LoginCode = null;
-                    targetUser.UpdateDate = DateTime.UtcNow;
+                    targetUser.UpdateDate = DateTime.Now;
                     _dbConfig.Users.Update(targetUser);
             await _dbConfig.SaveChangesAsync();
                 }
@@ -1483,7 +1479,7 @@ namespace RestaurantPOS.Controllers
                 await _systemBackupService.WriteBackupArchiveAsync(memory, cancellationToken);
                 memory.Position = 0;
 
-                var fileName = $"litecashier-backup-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip";
+                var fileName = $"litecashier-backup-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
                 return File(memory, "application/zip", fileName);
             }
             catch (Exception ex)
@@ -2097,12 +2093,12 @@ namespace RestaurantPOS.Controllers
             foreach (var child in children)
             {
                 child.IsDeleted = true;
-                child.UpdateDate = DateTime.UtcNow;
+                child.UpdateDate = DateTime.Now;
                 _dbConfig.Tags.Update(child);
             }
 
             tag!.IsDeleted = true;
-            tag.UpdateDate = DateTime.UtcNow;
+            tag.UpdateDate = DateTime.Now;
             _dbConfig.Tags.Update(tag);
             await _dbConfig.SaveChangesAsync();
 
@@ -3113,7 +3109,7 @@ namespace RestaurantPOS.Controllers
                 try
                 {
                     var commercialUserId = GetCommercialUserId();
-                    var today = DateTime.UtcNow.Date;
+                    var today = DateTime.Now.Date;
                     var tomorrow = today.AddDays(1);
 
                     // Get max daily sequence for current business day
@@ -3166,8 +3162,8 @@ namespace RestaurantPOS.Controllers
                             VehicleNumber = request.NewDriverVehicleNumber?.Trim(),
                             IsActive = true,
                             InsertByUserId = commercialUserId,
-                            InsertDate = DateTime.UtcNow,
-                            UpdateDate = DateTime.UtcNow,
+                            InsertDate = DateTime.Now,
+                            UpdateDate = DateTime.Now,
                             IsDeleted = false
                         };
                         
@@ -3264,7 +3260,8 @@ namespace RestaurantPOS.Controllers
                     DiscountPercent = request.DiscountPercent,
                     OrderSubTotal = request.OrderSubTotal,
                     OrderTotalAfterDiscount = request.OrderTotalAfterDiscount,
-                    DeliveryAssignedAt = deliveryDriverId.HasValue ? DateTime.UtcNow : null
+                    DeliveryAssignedAt = deliveryDriverId.HasValue ? DateTime.Now : null,
+                    InsertDate = DateTime.Now,
                 };
                 _dbConfig.CustomerOrders.Add(newOrder);
                 await _dbConfig.SaveChangesAsync();
@@ -3346,6 +3343,7 @@ namespace RestaurantPOS.Controllers
                                 ItemId = itemRequest.ItemId,
                                 Notes = string.IsNullOrWhiteSpace(itemRequest.Notes) ? null : itemRequest.Notes.Trim(),
                                 InsertByUserId = userId,
+                                InsertDate= DateTime.Now
                             };
 
                             insertItems.Add(newOrderItem);
@@ -3693,6 +3691,8 @@ namespace RestaurantPOS.Controllers
                 existingOrder.DiscountPercent = request.DiscountPercent;
                 existingOrder.OrderSubTotal = request.OrderSubTotal;
                 existingOrder.OrderTotalAfterDiscount = request.OrderTotalAfterDiscount;
+                existingOrder.UpdateDate = DateTime.Now;
+                existingOrder.InsertDate = existingOrder.InsertDate; // Preserve original insert date
 
                 // Handle order items update — soft-delete active lines so ReturnedOrderItems FK stays valid
                 var now = DateTime.Now;
@@ -5273,7 +5273,7 @@ namespace RestaurantPOS.Controllers
             var bytes = new byte[preamble.Length + contentBytes.Length];
             Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
             Buffer.BlockCopy(contentBytes, 0, bytes, preamble.Length, contentBytes.Length);
-            var fileName = $"orders_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
+            var fileName = $"orders_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
             return File(bytes, "text/csv", fileName);
         }
 
@@ -5287,7 +5287,7 @@ namespace RestaurantPOS.Controllers
         {
             // Generate 9-digit order code: timestamp-based to ensure uniqueness
             var random = new Random();
-            var timestamp = DateTime.UtcNow.Ticks % 1000000000; // Last 9 digits of ticks
+            var timestamp = DateTime.Now.Ticks % 1000000000; // Last 9 digits of ticks
             var randomPart = random.Next(100000, 999999); // 6 digits
             var code = (timestamp + randomPart) % 1000000000; // Ensure 9 digits
             return code.ToString().PadLeft(9, '0'); // Ensure exactly 9 digits
@@ -6452,7 +6452,7 @@ namespace RestaurantPOS.Controllers
 
                 using var stream = new MemoryStream();
                 workbook.SaveAs(stream);
-                var fileName = $"end_of_day_{DateTime.UtcNow:yyyyMMdd}.xlsx";
+                var fileName = $"end_of_day_{DateTime.Now:yyyyMMdd}.xlsx";
                 return File(
                     stream.ToArray(),
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -108,11 +108,11 @@ public class DatabaseSyncService : IDatabaseSyncService
         var run = new SyncRun
         {
             CommercialUserId = commercialUserId,
-            StartedAt = DateTime.UtcNow,
+            StartedAt = DateTime.Now,
             Status = SyncRunStatuses.Running,
             Trigger = trigger,
-            InsertDate = DateTime.UtcNow,
-            UpdateDate = DateTime.UtcNow,
+            InsertDate = DateTime.Now,
+            UpdateDate = DateTime.Now,
             IsDeleted = false,
         };
 
@@ -134,14 +134,14 @@ public class DatabaseSyncService : IDatabaseSyncService
                 await _systemBackupService.WriteBackupArchiveAsync(tempStream, cancellationToken);
             }
 
-            var archiveFileName = $"litecashier-backup-{commercialUserId}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip";
+            var archiveFileName = $"litecashier-backup-{commercialUserId}-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
             var upload = await _fileSync.UploadBackupArchiveAsync(tempZipPath, archiveFileName, cancellationToken);
 
             run.Status = SyncRunStatuses.Success;
             run.ArchiveFileName = upload.RemoteFileName;
             run.ArchiveSizeBytes = upload.SizeBytes;
-            run.FinishedAt = DateTime.UtcNow;
-            run.UpdateDate = DateTime.UtcNow;
+            run.FinishedAt = DateTime.Now;
+            run.UpdateDate = DateTime.Now;
             await _db.SaveChangesAsync(cancellationToken);
 
             return new SyncPushResultDto
@@ -158,8 +158,8 @@ public class DatabaseSyncService : IDatabaseSyncService
             _logger.LogError(ex, "ZIP backup sync failed for commercial user {CommercialUserId}", commercialUserId);
             run.Status = SyncRunStatuses.Failed;
             run.ErrorMessage = ex.Message.Length > 2000 ? ex.Message[..2000] : ex.Message;
-            run.FinishedAt = DateTime.UtcNow;
-            run.UpdateDate = DateTime.UtcNow;
+            run.FinishedAt = DateTime.Now;
+            run.UpdateDate = DateTime.Now;
             await _db.SaveChangesAsync(cancellationToken);
 
             return new SyncPushResultDto
@@ -212,7 +212,7 @@ public class DatabaseSyncService : IDatabaseSyncService
             return 0;
         }
 
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         foreach (var run in runs)
         {
             run.IsDeleted = true;
@@ -234,7 +234,7 @@ public class DatabaseSyncService : IDatabaseSyncService
         var entity = await GetOrCreateSettingsEntityAsync(commercialUserId, cancellationToken);
         entity.AutoSyncEnabled = request.AutoSyncEnabled;
         entity.IntervalMinutes = ClampInterval(request.IntervalMinutes);
-        entity.UpdateDate = DateTime.UtcNow;
+        entity.UpdateDate = DateTime.Now;
         await _db.SaveChangesAsync(cancellationToken);
         return MapSettings(entity);
     }
@@ -266,7 +266,7 @@ public class DatabaseSyncService : IDatabaseSyncService
                 entity.IsDeleted = false;
                 entity.AutoSyncEnabled = _options.AutoSyncEnabled;
                 entity.IntervalMinutes = ClampInterval(_options.AutoSyncIntervalMinutes);
-                entity.UpdateDate = DateTime.UtcNow;
+                entity.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
@@ -278,8 +278,8 @@ public class DatabaseSyncService : IDatabaseSyncService
             CommercialUserId = commercialUserId,
             AutoSyncEnabled = _options.AutoSyncEnabled,
             IntervalMinutes = ClampInterval(_options.AutoSyncIntervalMinutes),
-            InsertDate = DateTime.UtcNow,
-            UpdateDate = DateTime.UtcNow,
+            InsertDate = DateTime.Now,
+            UpdateDate = DateTime.Now,
             IsDeleted = false,
         };
         _db.TenantSyncSettings.Add(entity);

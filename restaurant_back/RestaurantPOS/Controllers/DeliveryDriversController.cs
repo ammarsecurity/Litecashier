@@ -86,11 +86,8 @@ namespace RestaurantPOS.Controllers
             else
                 startDay = endDay = endDate!.Value.Date;
 
-            var tz = ResolveBusinessTimeZone();
-            var localStart = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
-            var localEndExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
-            fromUtc = TimeZoneInfo.ConvertTimeToUtc(localStart, tz);
-            toUtcExclusive = TimeZoneInfo.ConvertTimeToUtc(localEndExclusive, tz);
+            fromUtc = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
+            toUtcExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
             return true;
         }
 
@@ -218,8 +215,8 @@ namespace RestaurantPOS.Controllers
                     Notes = request.Notes?.Trim(),
                     IsActive = request.IsActive ?? true,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -309,7 +306,7 @@ namespace RestaurantPOS.Controllers
                 {
                     driver.IsActive = request.IsActive.Value;
                 }
-                driver.UpdateDate = DateTime.UtcNow;
+                driver.UpdateDate = DateTime.Now;
 
                 // Store new values for audit log
                 var newValues = new
@@ -383,7 +380,7 @@ namespace RestaurantPOS.Controllers
 
                 var driverName = driver.Name;
                 driver.IsDeleted = true;
-                driver.UpdateDate = DateTime.UtcNow;
+                driver.UpdateDate = DateTime.Now;
                 _dbConfig.DeliveryDrivers.Update(driver);
                 await _dbConfig.SaveChangesAsync();
 

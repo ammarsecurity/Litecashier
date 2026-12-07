@@ -202,7 +202,7 @@ public class CreditAccountService : ICreditAccountService
             return (false, "settlementAmountExceedsRemaining", null);
         }
 
-        var settledAt = DateTime.UtcNow;
+        var settledAt = DateTime.Now;
         order.SettledAmount = Round2(order.SettledAmount + apply);
         order.SettlementPaymentMethod = settlementMethod;
         order.UpdateDate = settledAt;
@@ -291,7 +291,7 @@ public class CreditAccountService : ICreditAccountService
             return (false, "customerNotFound", null);
         }
 
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var order = new CustomerOrder
         {
             OrderCode = await GenerateCreditOrderCodeAsync(cancellationToken),
@@ -384,7 +384,7 @@ public class CreditAccountService : ICreditAccountService
             {
                 order.PaymentStatus = "Paid";
                 order.OrderStatus = "Completed";
-                order.SettledAt = DateTime.UtcNow;
+                order.SettledAt = DateTime.Now;
                 order.SettledAmount = amount;
             }
         }
@@ -394,7 +394,7 @@ public class CreditAccountService : ICreditAccountService
             order.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         }
 
-        order.UpdateDate = DateTime.UtcNow;
+        order.UpdateDate = DateTime.Now;
         await _db.SaveChangesAsync(cancellationToken);
 
         await _db.LogAuditAsync(
@@ -436,7 +436,7 @@ public class CreditAccountService : ICreditAccountService
         }
 
         order.IsDeleted = true;
-        order.UpdateDate = DateTime.UtcNow;
+        order.UpdateDate = DateTime.Now;
         await _db.SaveChangesAsync(cancellationToken);
 
         await _db.LogAuditAsync(
@@ -463,7 +463,7 @@ public class CreditAccountService : ICreditAccountService
             return (false, "accountNotFound");
         }
 
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         string accountName;
         int orderCount;
 
@@ -546,7 +546,7 @@ public class CreditAccountService : ICreditAccountService
     {
         for (var i = 0; i < 8; i++)
         {
-            var code = $"CR-{DateTime.UtcNow:yyMMdd}-{Random.Shared.Next(1000, 9999)}";
+            var code = $"CR-{DateTime.Now:yyMMdd}-{Random.Shared.Next(1000, 9999)}";
             var exists = await _db.CustomerOrders.AnyAsync(
                 o => o.OrderCode == code && !o.IsDeleted,
                 cancellationToken);

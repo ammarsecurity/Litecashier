@@ -8,7 +8,7 @@ internal static class ServiceManager
 {
     private const string AppUrl = "http://localhost:5189/";
     private const string ApiHealthUrl = "http://127.0.0.1:5189/";
-    private const string PrintServerHealthUrl = "http://127.0.0.1:5000/swagger/index.html";
+    private const string PrintServerHealthUrl = "http://127.0.0.1:5000/health";
 
     private static readonly string InstallDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     private static readonly string DataRoot = Path.Combine(

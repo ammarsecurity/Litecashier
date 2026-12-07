@@ -154,8 +154,8 @@ namespace RestaurantPOS.Controllers
                     Description = request.Description?.Trim(),
                     Color = request.Color?.Trim(),
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -241,7 +241,7 @@ namespace RestaurantPOS.Controllers
                 category.Name = request.Name.Trim();
                 category.Description = request.Description?.Trim();
                 category.Color = request.Color?.Trim();
-                category.UpdateDate = DateTime.UtcNow;
+                category.UpdateDate = DateTime.Now;
 
                 // Store new values for audit log
                 var newValues = new
@@ -327,7 +327,7 @@ namespace RestaurantPOS.Controllers
 
                 var categoryName = category.Name;
                 category.IsDeleted = true;
-                category.UpdateDate = DateTime.UtcNow;
+                category.UpdateDate = DateTime.Now;
                 _dbConfig.ExpenseCategories.Update(category);
                 await _dbConfig.SaveChangesAsync();
 

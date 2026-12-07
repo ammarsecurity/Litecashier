@@ -225,8 +225,8 @@ namespace RestaurantPOS.Controllers
 
             var token = new JwtSecurityToken(
                 claims: claims,
-                expires: DateTime.UtcNow.AddDays(expirationDays),
-                notBefore: DateTime.UtcNow,
+                expires: DateTime.Now.AddDays(expirationDays),
+                notBefore: DateTime.Now,
                 audience: jwtAudience,
                 issuer: jwtIssuer,
                 signingCredentials: new SigningCredentials(

@@ -240,7 +240,9 @@ public class ConfigController : ControllerBase
             var printService = HttpContext.RequestServices.GetRequiredService<PrintService>();
             var printers = printService.GetAvailablePrinters();
 
-            if (!printers.Contains(printerName))
+            var matchedPrinter = printers.FirstOrDefault(p =>
+                string.Equals(p, printerName, StringComparison.OrdinalIgnoreCase));
+            if (matchedPrinter == null)
             {
                 return NotFound(new
                 {
@@ -251,7 +253,7 @@ public class ConfigController : ControllerBase
             }
 
             var config = _configService.GetConfig();
-            config.WindowsPrinterName = printerName;
+            config.WindowsPrinterName = matchedPrinter;
             _configService.UpdateConfig(config);
 
             return Ok(new

@@ -19,27 +19,19 @@ public class HealthController : ControllerBase
     [HttpGet]
     public IActionResult Get()
     {
+        // Keep /health instant — never call InstalledPrinters here (can hang 20s+ and break UI/launcher).
         var config = _configService.GetConfig();
-        var printers = _printService.GetAvailablePrinters();
-        string? defaultPrinter = null;
-        try
-        {
-            defaultPrinter = _printService.GetDefaultPrinter();
-        }
-        catch
-        {
-            // Ignore
-        }
+        var cached = _printService.GetCachedPrintersOrEmpty();
 
         return Ok(new
         {
             status = "ok",
             printer = new
             {
-                available = printers.Any(),
+                available = cached.Count > 0 || !string.IsNullOrWhiteSpace(config.WindowsPrinterName),
                 type = config.Type
             },
-            windows_default_printer = defaultPrinter,
+            windows_default_printer = (string?)null,
             config = new
             {
                 printer_type = config.Type,

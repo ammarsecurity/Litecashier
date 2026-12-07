@@ -49,12 +49,9 @@ internal sealed class ReceiptPrintForm : Form
 
             _webView.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
 
-            var tempFile = Path.Combine(Path.GetTempPath(), $"receipt_{Guid.NewGuid():N}.html");
-            await File.WriteAllTextAsync(tempFile, _html, System.Text.Encoding.UTF8);
-
-            var fileUri = new Uri(tempFile).AbsoluteUri;
-            Console.WriteLine($"WebView2 navigating to {fileUri}");
-            _webView.CoreWebView2.Navigate(fileUri);
+            // NavigateToString avoids file:// security / path issues that block printing.
+            Console.WriteLine($"WebView2 NavigateToString (html length={_html.Length})");
+            _webView.CoreWebView2.NavigateToString(_html);
 
             _ = Task.Run(async () =>
             {
@@ -97,18 +94,18 @@ internal sealed class ReceiptPrintForm : Form
 
             settings.ShouldPrintBackgrounds = true;
             settings.ShouldPrintHeaderAndFooter = false;
-                // Margins in inches — inset from non-printable edges on 80mm thermal
-                settings.MarginTop = 0.08;
-                settings.MarginBottom = 0.08;
-                settings.MarginLeft = 0.16;
-                settings.MarginRight = 0.12;
-                settings.PageWidth = 2.83;
-                settings.PageHeight = 11;
+            // Margins in inches — inset from non-printable edges on 80mm thermal
+            settings.MarginTop = 0.08;
+            settings.MarginBottom = 0.08;
+            settings.MarginLeft = 0.16;
+            settings.MarginRight = 0.12;
+            settings.PageWidth = 2.83;
+            settings.PageHeight = 11;
 
             Console.WriteLine($"WebView2 printing to: {_printerName ?? "(default)"}");
-            await _webView.CoreWebView2.PrintAsync(settings);
-            Console.WriteLine("WebView2 PrintAsync completed");
-            Finish(true);
+            var status = await _webView.CoreWebView2.PrintAsync(settings);
+            Console.WriteLine($"WebView2 PrintAsync status: {status}");
+            Finish(status == CoreWebView2PrintStatus.Succeeded);
         }
         catch (Exception ex)
         {

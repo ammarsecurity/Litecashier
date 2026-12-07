@@ -3404,7 +3404,7 @@ namespace POS.Controllers
                     CustomerPhone = customerPhone,
                     CustomerAddress = customerAddress,
                     Notes = orderNotes,
-                    InsertDate = ResolveSoldAtUtc(request.SoldAt) ?? default,
+                    InsertDate = DateTime.Now,
                 };
                 _dbConfig.CustomerOrders.Add(newOrder);
                 await _dbConfig.SaveChangesAsync();

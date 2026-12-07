@@ -174,8 +174,8 @@ namespace RestaurantPOS.Controllers
                     HireDate = request.HireDate,
                     TagId = request.TagId,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -284,7 +284,7 @@ namespace RestaurantPOS.Controllers
                 if (request.IsActive.HasValue) employee.IsActive = request.IsActive.Value;
                 employee.HireDate = request.HireDate;
                 employee.TagId = request.TagId;
-                employee.UpdateDate = DateTime.UtcNow;
+                employee.UpdateDate = DateTime.Now;
 
                 var newValues = new
                 {
@@ -358,7 +358,7 @@ namespace RestaurantPOS.Controllers
 
                 var employeeName = employee.Name;
                 employee.IsDeleted = true;
-                employee.UpdateDate = DateTime.UtcNow;
+                employee.UpdateDate = DateTime.Now;
                 _dbConfig.Employees.Update(employee);
                 await _dbConfig.SaveChangesAsync();
 

@@ -837,6 +837,13 @@ export default {
       );
     },
   },
+  watch: {
+    showAddPrinterModal(open) {
+      if (open) {
+        this.loadPrinters();
+      }
+    },
+  },
   mounted() {
     this.checkServerHealth(true);
     this.loadManagedPrinters();
@@ -874,12 +881,26 @@ export default {
     },
     async loadPrinters() {
       try {
-        const response = await fetch(`${PRINT_SERVER_URL}/printers`);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        const response = await fetch(`${PRINT_SERVER_URL}/printers`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
         if (response.ok) {
-          this.printers = await response.json();
+          const data = await response.json();
+          // API returns { printers: [...], default: "..." } — not a bare array
+          this.printers = Array.isArray(data)
+            ? data
+            : Array.isArray(data?.printers)
+              ? data.printers
+              : [];
+        } else {
+          this.printers = [];
         }
       } catch (error) {
         console.error('Error loading printers:', error);
+        this.printers = [];
       }
     },
     async loadManagedPrinters() {
@@ -1193,6 +1214,7 @@ export default {
         isMain: printer.isMain,
         isPublicOrderPrinter: printer.isPublicOrderPrinter || false
       };
+      this.loadPrinters();
       this.$bvModal.show('modal-editPrinter');
     },
     editTagPrinter(tagPrinter) {

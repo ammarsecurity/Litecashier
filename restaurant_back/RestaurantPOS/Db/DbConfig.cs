@@ -31,8 +31,8 @@ namespace RestaurantPOS.Db
                     UserId = userId,
                     CommercialUserId = commercialUserId,
                     Description = description,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -260,14 +260,15 @@ namespace RestaurantPOS.Db
             {
                 if (entity.State == EntityState.Added)
                 {
-                    ((BaseEntity)entity.Entity).InsertDate = DateTime.UtcNow;
+                    // وقت سيرفر ويندوز المحلي (للمثبّت: اضبط ساعة الجهاز على العراق)
+                    ((BaseEntity)entity.Entity).InsertDate = DateTime.Now;
                     ((BaseEntity)entity.Entity).IsDeleted = false;
                 }
 
                 else
                 {
                     // Only update the UpdateDate property in the Modified state
-                    ((BaseEntity)entity.Entity).UpdateDate = DateTime.UtcNow;
+                    ((BaseEntity)entity.Entity).UpdateDate = DateTime.Now;
                 }
             }
         }

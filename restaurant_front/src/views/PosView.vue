@@ -2074,6 +2074,7 @@ import {
   stripKitchenFinancialFromReceiptHtml,
   ensurePrintTableNumberInHtml,
   ensurePrintOrderCodeInHtml,
+  buildReceiptPrintDocument,
   PRINT_API_TIMEOUT_MS,
   RECEIPT_PRINT_STYLES_HTML,
 } from "@/utils/receiptPrint.js";
@@ -3752,8 +3753,16 @@ export default {
           await this.$nextTick();
           const printElement = document.getElementById("print");
           if (printElement) {
-            printData.htmlContent = printElement.innerHTML;
+            printData.htmlContent = buildReceiptPrintDocument(
+              printElement.innerHTML,
+              'Receipt'
+            );
           }
+        } else if (printData.htmlContent) {
+          printData.htmlContent = buildReceiptPrintDocument(
+            printData.htmlContent,
+            'Receipt'
+          );
         }
         
         // Send to Python print server with timeout
@@ -4010,12 +4019,13 @@ export default {
                 : this.orderForSend.paymentMethod || "نقدي",
         };
 
-        const htmlContent = await this.generateHTMLForItems(items, tagName, {
+        const rawHtml = await this.generateHTMLForItems(items, tagName, {
           hidePrices: true,
         });
+        const htmlContent = buildReceiptPrintDocument(rawHtml, tagName || 'Kitchen');
         printData.htmlContent = htmlContent;
 
-        if (!htmlContent) {
+        if (!rawHtml) {
           console.warn(`Empty print HTML for tag "${tagName}"`);
           return false;
         }
@@ -4109,7 +4119,10 @@ export default {
             await this.$nextTick();
             const mainPrintEl = document.getElementById("print");
             if (mainPrintEl) {
-              const fullReceiptHtml = mainPrintEl.innerHTML;
+              const fullReceiptHtml = buildReceiptPrintDocument(
+                mainPrintEl.innerHTML,
+                'Receipt'
+              );
               const fullReceiptData = {
                 storeName: this.commercialUserInfo.restaurantName || "متجر المطعم",
                 storeAddress: "",

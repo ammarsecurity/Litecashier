@@ -315,8 +315,8 @@ namespace RestaurantPOS.Controllers
                 Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
                 IsActive = request.IsActive ?? true,
                 InsertByUserId = commercialUserId,
-                InsertDate = DateTime.UtcNow,
-                UpdateDate = DateTime.UtcNow,
+                InsertDate = DateTime.Now,
+                UpdateDate = DateTime.Now,
                 IsDeleted = false,
             };
 
@@ -553,7 +553,7 @@ namespace RestaurantPOS.Controllers
         public async Task<ActionResult<GlobalResponse<List<Reservation>>>> GetUpcomingReservations()
         {
             var commercialUserId = GetCommercialUserId();
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var reservations = await _dbConfig.Reservations
                 .Include(r => r.Table)
                 .Where(r => !r.IsDeleted

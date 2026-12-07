@@ -42,7 +42,7 @@ namespace RestaurantPOS.Services
             {
                 SalaryType.Daily => employee.Salary,
                 SalaryType.Weekly => employee.Salary / 7m,
-                SalaryType.Monthly => employee.Salary / Math.Max(1, DateTime.DaysInMonth(DateTime.UtcNow.Year, DateTime.UtcNow.Month)),
+                SalaryType.Monthly => employee.Salary / Math.Max(1, DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month)),
                 _ => employee.Salary
             };
         }
@@ -139,8 +139,8 @@ namespace RestaurantPOS.Services
                 DeductionAmount = Round2(deduction),
                 AbsenceAmount = Round2(absence),
                 AdvanceDeducted = advanceDeducted,
-                InsertDate = DateTime.UtcNow,
-                UpdateDate = DateTime.UtcNow,
+                InsertDate = DateTime.Now,
+                UpdateDate = DateTime.Now,
                 IsDeleted = false
             };
             RecalculateNet(line);
@@ -176,7 +176,7 @@ namespace RestaurantPOS.Services
                         adv.RemainingAmount = 0;
                         adv.IsClosed = true;
                     }
-                    adv.UpdateDate = DateTime.UtcNow;
+                    adv.UpdateDate = DateTime.Now;
                 }
             }
         }
@@ -192,19 +192,19 @@ namespace RestaurantPOS.Services
                 var expense = new Expense
                 {
                     Amount = line.NetAmount,
-                    Date = line.PaidAt ?? run.PaidAt ?? DateTime.UtcNow,
+                    Date = line.PaidAt ?? run.PaidAt ?? DateTime.Now,
                     Category = SalaryExpenseCategory,
                     Description = $"راتب {run.Year}/{run.Month:D2} — موظف #{line.EmployeeId}",
                     EmployeeId = line.EmployeeId,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
                 _db.Expenses.Add(expense);
                 await _db.SaveChangesAsync(ct);
                 line.LinkedExpenseId = expense.Id;
-                line.UpdateDate = DateTime.UtcNow;
+                line.UpdateDate = DateTime.Now;
             }
         }
     }

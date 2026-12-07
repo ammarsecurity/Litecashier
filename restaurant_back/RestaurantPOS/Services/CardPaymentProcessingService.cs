@@ -171,7 +171,7 @@ namespace RestaurantPOS.Services
 
             tx.Status = "Failed";
             tx.Message = "cardPaymentCancelled";
-            tx.UpdateDate = DateTime.UtcNow;
+            tx.UpdateDate = DateTime.Now;
             await db.SaveChangesAsync();
 
             await NotifyStatusChangedAsync(tx.RequestedByUserId, ToStatusDto(tx, tx.PaymentDevice));
@@ -200,7 +200,7 @@ namespace RestaurantPOS.Services
             }
 
             tx.Status = "Processing";
-            tx.UpdateDate = DateTime.UtcNow;
+            tx.UpdateDate = DateTime.Now;
             await db.SaveChangesAsync();
             await NotifyStatusChangedAsync(requestedByUserId, ToStatusDto(tx, tx.PaymentDevice));
 
@@ -227,7 +227,7 @@ namespace RestaurantPOS.Services
             }
 
             tx.Status = saleResult.Success || IsTransactionSuccessful(tx) ? "Success" : "Failed";
-            tx.UpdateDate = DateTime.UtcNow;
+            tx.UpdateDate = DateTime.Now;
             await db.SaveChangesAsync();
 
             await NotifyStatusChangedAsync(requestedByUserId, ToStatusDto(tx, device));

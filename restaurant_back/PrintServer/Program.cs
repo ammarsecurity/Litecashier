@@ -27,21 +27,21 @@ builder.WebHost.UseUrls("http://0.0.0.0:5000");
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline
+// Swagger only in Development — production opens /swagger by mistake and confuses users
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-app.UseSwagger();
-app.UseSwaggerUI();
-
 app.UseCors("AllowAll");
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthorization();
 app.MapControllers();
+
+// Root used to 404 / land on Swagger — return a clear status instead
+app.MapGet("/", () => Results.Redirect("/health"));
 
 Console.WriteLine("=" + new string('=', 49));
 Console.WriteLine("Restaurant POS Print Server (C#)");
@@ -59,5 +59,4 @@ Console.WriteLine("  PUT  /config - Update server configuration");
 Console.WriteLine("  PUT  /config/printer - Set default printer");
 Console.WriteLine("=" + new string('=', 49));
 
-// ✅ بدون URL هنا
 app.Run();

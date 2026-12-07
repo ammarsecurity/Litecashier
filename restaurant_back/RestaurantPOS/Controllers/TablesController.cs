@@ -413,8 +413,8 @@ namespace RestaurantPOS.Controllers
                     Status = "Available",
                     Notes = request.Notes,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -757,8 +757,8 @@ namespace RestaurantPOS.Controllers
                 {
                     InsertByUserId = commercialUserId,
                     PlanKey = pk,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
                 _dbConfig.RestaurantLayoutSettings.Add(settings);
@@ -778,7 +778,7 @@ namespace RestaurantPOS.Controllers
                 settings.FloorPlanImageFileName = null;
             }
 
-            settings.UpdateDate = DateTime.UtcNow;
+            settings.UpdateDate = DateTime.Now;
             await _dbConfig.SaveChangesAsync();
 
             var imageBase = (_configuration["ApiSettings:ImageBaseUrl"] ?? "").TrimEnd('/');
@@ -835,8 +835,8 @@ namespace RestaurantPOS.Controllers
                     {
                         InsertByUserId = commercialUserId,
                         PlanKey = pk,
-                        InsertDate = DateTime.UtcNow,
-                        UpdateDate = DateTime.UtcNow,
+                        InsertDate = DateTime.Now,
+                        UpdateDate = DateTime.Now,
                         IsDeleted = false,
                         FloorPlanImageFileName = fileName
                     };
@@ -845,7 +845,7 @@ namespace RestaurantPOS.Controllers
                 else
                 {
                     settings.FloorPlanImageFileName = fileName;
-                    settings.UpdateDate = DateTime.UtcNow;
+                    settings.UpdateDate = DateTime.Now;
                     _dbConfig.RestaurantLayoutSettings.Update(settings);
                 }
 
@@ -938,8 +938,8 @@ namespace RestaurantPOS.Controllers
                         PlanKey = pk,
                         LayoutPosX = dto.LayoutPosX,
                         LayoutPosY = dto.LayoutPosY,
-                        InsertDate = DateTime.UtcNow,
-                        UpdateDate = DateTime.UtcNow,
+                        InsertDate = DateTime.Now,
+                        UpdateDate = DateTime.Now,
                         IsDeleted = false
                     };
                     _dbConfig.TableLayoutPlacements.Add(newPl);
@@ -949,13 +949,13 @@ namespace RestaurantPOS.Controllers
                 {
                     placement.LayoutPosX = dto.LayoutPosX;
                     placement.LayoutPosY = dto.LayoutPosY;
-                    placement.UpdateDate = DateTime.UtcNow;
+                    placement.UpdateDate = DateTime.Now;
                     _dbConfig.TableLayoutPlacements.Update(placement);
                 }
 
                 if (dto.Zone != null)
                     table.Zone = string.IsNullOrWhiteSpace(dto.Zone) ? null : dto.Zone.Trim();
-                table.UpdateDate = DateTime.UtcNow;
+                table.UpdateDate = DateTime.Now;
                 _dbConfig.Tables.Update(table);
                 touched++;
             }

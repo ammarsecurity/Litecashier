@@ -54,7 +54,7 @@ public class TableOrderSyncService : ITableOrderSyncService
 
             table.CurrentOrderId = orderId;
             table.Status = "Occupied";
-            table.UpdateDate = DateTime.UtcNow;
+            table.UpdateDate = DateTime.Now;
             _db.Tables.Update(table);
             changed = true;
         }

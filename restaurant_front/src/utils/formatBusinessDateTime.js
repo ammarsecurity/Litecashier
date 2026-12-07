@@ -1,27 +1,42 @@
-/** Matches backend BusinessSettings:TimeZoneId (Asia/Baghdad). */
+/**
+ * Display helpers for restaurant timestamps.
+ * Backend stores DateTime.Now (Windows server local clock).
+ * Values without Z/offset are shown as wall-clock as stored (no extra TZ shift).
+ */
+
+/** Prefer explicit env; otherwise browser/local calendar day for date inputs. */
 export const BUSINESS_TIME_ZONE =
   process.env.VUE_APP_TIME_ZONE || "Asia/Baghdad";
 
-/** Today's calendar date in business TZ as YYYY-MM-DD (for API date filters). */
-export function todayBusinessDateString() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const get = (type) => parts.find((p) => p.type === type)?.value || "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
+function hasExplicitOffset(raw) {
+  const s = String(raw).trim();
+  if (/[zZ]\s*$/.test(s)) return true;
+  // ...+03:00 or -0300 at end (after optional fractional seconds)
+  return /[+-]\d{2}:?\d{2}\s*$/.test(s.replace(/\.\d+(?=[+-]|$)/, ""));
 }
 
-/** YYYY-MM-DD in business TZ for a given timestamp (date-filter comparisons). */
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+/** Today's calendar date as YYYY-MM-DD (local machine — matches DateTime.Today on same PC). */
+export function todayBusinessDateString() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** YYYY-MM-DD from a stored timestamp (wall clock if no offset). */
 export function businessDateStringFrom(dateTime) {
   if (dateTime == null || dateTime === "") return "";
 
-  const d = new Date(dateTime);
+  const s = String(dateTime).trim();
+  if (!hasExplicitOffset(s)) {
+    if (s.includes("T")) return (s.split("T")[0] || "").trim();
+    return (s.split(" ")[0] || s).trim();
+  }
+
+  const d = new Date(s);
   if (Number.isNaN(d.getTime())) {
-    const s = String(dateTime);
     return (s.split("T")[0] || s.split(" ")[0] || s).trim();
   }
 
@@ -36,39 +51,53 @@ export function businessDateStringFrom(dateTime) {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-/** Display time only (12-hour) in business TZ. */
+/** Display time only (12-hour). */
 export function formatBusinessTime(dateTime) {
   if (dateTime == null || dateTime === "") return "";
 
-  const timeFormatOptions = {
+  const s = String(dateTime).trim();
+  if (!hasExplicitOffset(s)) {
+    const timePart = s.includes("T") ? s.split("T")[1] : s.split(" ")[1];
+    if (!timePart) return "";
+    const [hh, mm] = timePart.split(":");
+    const parsed = new Date();
+    parsed.setHours(Number(hh) || 0, Number(mm) || 0, 0, 0);
+    return new Intl.DateTimeFormat("ar-IQ", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).format(parsed);
+  }
+
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("ar-IQ", {
     timeZone: BUSINESS_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
-  };
-
-  const d = new Date(dateTime);
-  if (Number.isNaN(d.getTime())) {
-    const s = String(dateTime);
-    const timePart = s.includes("T") ? s.split("T")[1] : s.split(" ")[1];
-    if (!timePart) return "";
-    const [hours, minutes] = timePart.split(":");
-    const parsed = new Date();
-    parsed.setHours(Number(hours) || 0, Number(minutes) || 0, 0, 0);
-    return new Intl.DateTimeFormat("ar-IQ", timeFormatOptions).format(parsed);
-  }
-
-  return new Intl.DateTimeFormat("ar-IQ", timeFormatOptions).format(d);
+  }).format(d);
 }
 
-/** Display date only (no time) in business TZ. */
+/** Display date only. */
 export function formatBusinessDate(dateTime) {
   if (dateTime == null || dateTime === "") return "";
 
-  const d = new Date(dateTime);
-  if (Number.isNaN(d.getTime())) {
-    return businessDateStringFrom(dateTime);
+  const s = String(dateTime).trim();
+  if (!hasExplicitOffset(s)) {
+    const ymd = businessDateStringFrom(s);
+    if (!ymd) return "";
+    const [y, m, d] = ymd.split("-").map(Number);
+    const local = new Date(y, (m || 1) - 1, d || 1);
+    return new Intl.DateTimeFormat("ar-IQ", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(local);
   }
+
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return businessDateStringFrom(dateTime);
 
   return new Intl.DateTimeFormat("ar-IQ", {
     timeZone: BUSINESS_TIME_ZONE,
@@ -79,15 +108,24 @@ export function formatBusinessDate(dateTime) {
 }
 
 /**
- * Format a UTC (or ISO) timestamp in the business timezone for display.
- * Returns "YYYY-MM-DD HH:mm:ss" so report dates align with date-filter inputs.
+ * Format timestamp for reports/lists: "YYYY-MM-DD HH:mm:ss"
+ * Server-local values (no Z) are shown as stored — no Baghdad re-conversion.
  */
 export function formatBusinessDateTime(dateTime) {
   if (dateTime == null || dateTime === "") return "";
 
-  const d = new Date(dateTime);
+  const s = String(dateTime).trim();
+  if (!hasExplicitOffset(s)) {
+    if (s.includes("T")) {
+      const [date, timePart] = s.split("T");
+      const time = timePart ? timePart.split(".")[0].slice(0, 8) : "";
+      return time ? `${date} ${time}` : date;
+    }
+    return (s.split(" ")[0] || s).trim();
+  }
+
+  const d = new Date(s);
   if (Number.isNaN(d.getTime())) {
-    const s = String(dateTime);
     if (s.includes("T")) {
       const [date, timePart] = s.split("T");
       const time = timePart ? timePart.split(".")[0] : "";

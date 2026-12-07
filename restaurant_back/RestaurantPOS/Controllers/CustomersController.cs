@@ -177,8 +177,8 @@ namespace RestaurantPOS.Controllers
                     Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
                     IsActive = request.IsActive ?? true,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -270,7 +270,7 @@ namespace RestaurantPOS.Controllers
                 {
                     customer.IsActive = request.IsActive.Value;
                 }
-                customer.UpdateDate = DateTime.UtcNow;
+                customer.UpdateDate = DateTime.Now;
 
                 _dbConfig.Customers.Update(customer);
                 await _dbConfig.SaveChangesAsync();
@@ -316,7 +316,7 @@ namespace RestaurantPOS.Controllers
                 }
 
                 customer.IsDeleted = true;
-                customer.UpdateDate = DateTime.UtcNow;
+                customer.UpdateDate = DateTime.Now;
                 _dbConfig.Customers.Update(customer);
                 await _dbConfig.SaveChangesAsync();
 

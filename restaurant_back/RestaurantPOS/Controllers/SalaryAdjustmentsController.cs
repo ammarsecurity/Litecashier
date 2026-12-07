@@ -118,8 +118,8 @@ namespace RestaurantPOS.Controllers
                 var amount = PayrollService.Round2(request.Amount);
                 if (request.Type == SalaryAdjustmentType.Absence && amount <= 0 && request.AbsenceDays > 0)
                 {
-                    var (y, m) = (DateTime.UtcNow.Year, DateTime.UtcNow.Month);
-                    var d = request.Date ?? DateTime.UtcNow;
+                    var (y, m) = (DateTime.Now.Year, DateTime.Now.Month);
+                    var d = request.Date ?? DateTime.Now;
                     y = d.Year;
                     m = d.Month;
                     amount = PayrollService.Round2(
@@ -132,11 +132,11 @@ namespace RestaurantPOS.Controllers
                     Type = request.Type,
                     Amount = amount,
                     AbsenceDays = request.Type == SalaryAdjustmentType.Absence ? request.AbsenceDays : 0,
-                    Date = (request.Date ?? DateTime.UtcNow).Date,
+                    Date = (request.Date ?? DateTime.Now).Date,
                     Notes = request.Notes?.Trim(),
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
                 _db.SalaryAdjustments.Add(adj);
@@ -184,7 +184,7 @@ namespace RestaurantPOS.Controllers
                 }
 
                 adj.IsDeleted = true;
-                adj.UpdateDate = DateTime.UtcNow;
+                adj.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync();
 
                 return Ok(new GlobalResponse<object>

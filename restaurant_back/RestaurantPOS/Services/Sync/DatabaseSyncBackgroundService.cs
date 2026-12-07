@@ -67,7 +67,7 @@ public class DatabaseSyncBackgroundService : BackgroundService
                 .FirstOrDefaultAsync(cancellationToken);
 
             var interval = TimeSpan.FromMinutes(Math.Max(5, tenant.IntervalMinutes));
-            if (lastRun != null && lastRun.StartedAt > DateTime.UtcNow.Subtract(interval))
+            if (lastRun != null && lastRun.StartedAt > DateTime.Now.Subtract(interval))
             {
                 continue;
             }

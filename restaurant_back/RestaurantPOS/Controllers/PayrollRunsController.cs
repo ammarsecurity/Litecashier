@@ -151,8 +151,8 @@ namespace RestaurantPOS.Controllers
                     PeriodEnd = end,
                     Notes = request.Notes?.Trim(),
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
                 _db.PayrollRuns.Add(run);
@@ -293,8 +293,8 @@ namespace RestaurantPOS.Controllers
                 if (request.Notes != null) line.Notes = request.Notes.Trim();
 
                 PayrollService.RecalculateNet(line);
-                line.UpdateDate = DateTime.UtcNow;
-                run.UpdateDate = DateTime.UtcNow;
+                line.UpdateDate = DateTime.Now;
+                run.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync();
 
                 return Ok(new GlobalResponse<PayrollLine>
@@ -345,8 +345,8 @@ namespace RestaurantPOS.Controllers
                 }
 
                 run.Status = PayrollRunStatus.Approved;
-                run.ApprovedAt = DateTime.UtcNow;
-                run.UpdateDate = DateTime.UtcNow;
+                run.ApprovedAt = DateTime.Now;
+                run.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync();
 
                 return Ok(new GlobalResponse<object>
@@ -410,7 +410,7 @@ namespace RestaurantPOS.Controllers
 
                 run.Status = PayrollRunStatus.Draft;
                 run.ApprovedAt = null;
-                run.UpdateDate = DateTime.UtcNow;
+                run.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync();
 
                 return Ok(new GlobalResponse<object>
@@ -475,8 +475,8 @@ namespace RestaurantPOS.Controllers
                 if (!line.IsHandedOver)
                 {
                     line.IsHandedOver = true;
-                    line.HandedOverAt = DateTime.UtcNow;
-                    line.UpdateDate = DateTime.UtcNow;
+                    line.HandedOverAt = DateTime.Now;
+                    line.UpdateDate = DateTime.Now;
                     await _db.SaveChangesAsync();
                 }
 
@@ -718,7 +718,7 @@ namespace RestaurantPOS.Controllers
         /// <summary>صرف سطور غير مصروفة: خصم سلف + مصروفات + تعليم IsPaid. يحدّث الدورة إلى Paid عند اكتمال الكل.</summary>
         private async Task PayUnpaidLinesAsync(int commercialUserId, PayrollRun run, List<PayrollLine> unpaidLines)
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             await _payroll.ApplyAdvanceDeductionsAsync(commercialUserId, unpaidLines);
             foreach (var line in unpaidLines)
             {
@@ -786,7 +786,7 @@ namespace RestaurantPOS.Controllers
                 }
 
                 run.Status = PayrollRunStatus.Cancelled;
-                run.UpdateDate = DateTime.UtcNow;
+                run.UpdateDate = DateTime.Now;
                 await _db.SaveChangesAsync();
 
                 return Ok(new GlobalResponse<object>
@@ -971,7 +971,7 @@ namespace RestaurantPOS.Controllers
                 _db.PayrollLines.Add(line);
             }
 
-            run.UpdateDate = DateTime.UtcNow;
+            run.UpdateDate = DateTime.Now;
             await _db.SaveChangesAsync();
         }
 

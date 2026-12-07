@@ -168,7 +168,7 @@ namespace RestaurantPOS.Services
             }
 
             tx.CustomerOrderId = orderId;
-            tx.UpdateDate = DateTime.UtcNow;
+            tx.UpdateDate = DateTime.Now;
             _dbConfig.CardPaymentTransactions.Update(tx);
             await _dbConfig.SaveChangesAsync();
         }

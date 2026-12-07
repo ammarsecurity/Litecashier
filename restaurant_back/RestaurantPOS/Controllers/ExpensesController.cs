@@ -237,8 +237,8 @@ namespace RestaurantPOS.Controllers
                     EmployeeId = request.EmployeeId,
                     TagId = request.TagId,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -354,7 +354,7 @@ namespace RestaurantPOS.Controllers
                 expense.Description = request.Description?.Trim();
                 expense.EmployeeId = request.EmployeeId;
                 expense.TagId = request.TagId;
-                expense.UpdateDate = DateTime.UtcNow;
+                expense.UpdateDate = DateTime.Now;
 
                 // Store new values for audit log
                 var newValues = new
@@ -428,7 +428,7 @@ namespace RestaurantPOS.Controllers
 
                 var expenseName = $"صرفية {expense.Category} - {expense.Amount}";
                 expense.IsDeleted = true;
-                expense.UpdateDate = DateTime.UtcNow;
+                expense.UpdateDate = DateTime.Now;
                 _dbConfig.Expenses.Update(expense);
                 await _dbConfig.SaveChangesAsync();
 
@@ -507,13 +507,13 @@ namespace RestaurantPOS.Controllers
                     .ToList();
 
                 // This month expenses
-                var thisMonthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+                var thisMonthStart = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
                 var thisMonthExpenses = expenses
                     .Where(e => e.Date.Date >= thisMonthStart.Date)
                     .Sum(e => e.Amount);
 
                 // This week expenses
-                var thisWeekStart = DateTime.UtcNow.AddDays(-(int)DateTime.UtcNow.DayOfWeek);
+                var thisWeekStart = DateTime.Now.AddDays(-(int)DateTime.Now.DayOfWeek);
                 var thisWeekExpenses = expenses
                     .Where(e => e.Date.Date >= thisWeekStart.Date)
                     .Sum(e => e.Amount);
@@ -602,7 +602,7 @@ namespace RestaurantPOS.Controllers
                     }
 
                     var bytes = Encoding.UTF8.GetBytes(csv.ToString());
-                    return File(bytes, "text/csv", $"expenses_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv");
+                    return File(bytes, "text/csv", $"expenses_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
                 }
                 else
                 {

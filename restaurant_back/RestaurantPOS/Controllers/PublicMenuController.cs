@@ -72,29 +72,8 @@ namespace RestaurantPOS.Controllers
                 startDay = endDay = endDate!.Value.Date;
             }
 
-            var tzId = (_configuration["BusinessSettings:TimeZoneId"] ?? "").Trim();
-            if (string.IsNullOrEmpty(tzId))
-                tzId = "Asia/Baghdad";
-
-            TimeZoneInfo tz;
-            try
-            {
-                tz = TimeZoneInfo.FindSystemTimeZoneById(tzId);
-            }
-            catch
-            {
-                try { tz = TimeZoneInfo.FindSystemTimeZoneById("Asia/Baghdad"); }
-                catch
-                {
-                    try { tz = TimeZoneInfo.FindSystemTimeZoneById("Arabian Standard Time"); }
-                    catch { tz = TimeZoneInfo.Utc; }
-                }
-            }
-
-            var localStart = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
-            var localEndExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
-            fromUtc = TimeZoneInfo.ConvertTimeToUtc(localStart, tz);
-            toUtcExclusive = TimeZoneInfo.ConvertTimeToUtc(localEndExclusive, tz);
+            fromUtc = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
+            toUtcExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
             return true;
         }
 
@@ -489,7 +468,7 @@ namespace RestaurantPOS.Controllers
                 var orderCode = request.OrderCode ?? GenerateOrderCode();
 
                 // Get daily sequence number
-                var today = DateTime.UtcNow.Date;
+                var today = DateTime.Now.Date;
                 var lastOrderToday = await _dbConfig.CustomerOrders
                     .Where(o => o.InsertByUserId == commercialUserId 
                         && o.InsertDate.Date == today
@@ -559,8 +538,8 @@ namespace RestaurantPOS.Controllers
                             VehicleNumber = request.NewDriverVehicleNumber?.Trim(),
                             IsActive = true,
                             InsertByUserId = commercialUserId,
-                            InsertDate = DateTime.UtcNow,
-                            UpdateDate = DateTime.UtcNow,
+                            InsertDate = DateTime.Now,
+                            UpdateDate = DateTime.Now,
                             IsDeleted = false
                         };
                         
@@ -594,7 +573,7 @@ namespace RestaurantPOS.Controllers
                     DiscountPercent = request.DiscountPercent,
                     OrderSubTotal = orderSubTotal,
                     OrderTotalAfterDiscount = request.OrderTotalAfterDiscount ?? orderSubTotal,
-                    DeliveryAssignedAt = deliveryDriverId.HasValue ? DateTime.UtcNow : null
+                    DeliveryAssignedAt = deliveryDriverId.HasValue ? DateTime.Now : null
                 };
 
                 _dbConfig.CustomerOrders.Add(newOrder);
@@ -727,7 +706,7 @@ namespace RestaurantPOS.Controllers
         {
             // Generate 9-digit order code: timestamp-based to ensure uniqueness
             var random = new Random();
-            var timestamp = DateTime.UtcNow.Ticks % 1000000000; // Last 9 digits of ticks
+            var timestamp = DateTime.Now.Ticks % 1000000000; // Last 9 digits of ticks
             var randomPart = random.Next(100000, 999999); // 6 digits
             var code = (timestamp + randomPart) % 1000000000; // Ensure 9 digits
             return code.ToString().PadLeft(9, '0'); // Ensure exactly 9 digits

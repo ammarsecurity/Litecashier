@@ -177,8 +177,8 @@ namespace RestaurantPOS.Controllers
                     TagId = request.TagId,
                     PrinterId = request.PrinterId,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -291,7 +291,7 @@ namespace RestaurantPOS.Controllers
 
                 tagPrinter.TagId = request.TagId;
                 tagPrinter.PrinterId = request.PrinterId;
-                tagPrinter.UpdateDate = DateTime.UtcNow;
+                tagPrinter.UpdateDate = DateTime.Now;
 
                 // Store new values for audit log
                 var newValues = new
@@ -376,7 +376,7 @@ namespace RestaurantPOS.Controllers
 
                 var tagPrinterName = $"ربط قسم {tagPrinter.Tag?.Name} بطابعة {tagPrinter.Printer?.Name}";
                 tagPrinter.IsDeleted = true;
-                tagPrinter.UpdateDate = DateTime.UtcNow;
+                tagPrinter.UpdateDate = DateTime.Now;
                 _dbConfig.TagPrinters.Update(tagPrinter);
                 await _dbConfig.SaveChangesAsync();
 

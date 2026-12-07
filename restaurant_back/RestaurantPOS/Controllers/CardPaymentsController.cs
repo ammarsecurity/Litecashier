@@ -149,7 +149,7 @@ namespace RestaurantPOS.Controllers
                 if (IsTransactionSuccessful(tx))
                 {
                     tx.Status = "Success";
-                    tx.UpdateDate = DateTime.UtcNow;
+                    tx.UpdateDate = DateTime.Now;
                     await _dbConfig.SaveChangesAsync();
                 }
             }
@@ -342,7 +342,7 @@ namespace RestaurantPOS.Controllers
                 if (IsTransactionSuccessful(tx))
                 {
                     tx.Status = "Success";
-                    tx.UpdateDate = DateTime.UtcNow;
+                    tx.UpdateDate = DateTime.Now;
                     await _dbConfig.SaveChangesAsync();
                 }
             }
@@ -391,7 +391,7 @@ namespace RestaurantPOS.Controllers
         {
             var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value!);
             var commercialUserId = GetCommercialUserId();
-            var since = DateTime.UtcNow.AddMinutes(-Math.Clamp(withinMinutes, 1, 60));
+            var since = DateTime.Now.AddMinutes(-Math.Clamp(withinMinutes, 1, 60));
             var amountRounded = (long)Math.Round(amount, MidpointRounding.AwayFromZero);
 
             if (transactionId.HasValue)
@@ -463,7 +463,7 @@ namespace RestaurantPOS.Controllers
                 if (IsTransactionSuccessful(candidate))
                 {
                     candidate.Status = "Success";
-                    candidate.UpdateDate = DateTime.UtcNow;
+                    candidate.UpdateDate = DateTime.Now;
                     await _dbConfig.SaveChangesAsync();
                 }
             }
@@ -790,7 +790,7 @@ namespace RestaurantPOS.Controllers
 
             if (changed || previousStatus != tx.Status || previousOrderId != tx.CustomerOrderId)
             {
-                tx.UpdateDate = DateTime.UtcNow;
+                tx.UpdateDate = DateTime.Now;
                 await _dbConfig.SaveChangesAsync();
                 return true;
             }

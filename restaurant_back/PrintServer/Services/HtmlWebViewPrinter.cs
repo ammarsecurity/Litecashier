@@ -20,8 +20,8 @@ public static class HtmlWebViewPrinter
         {
             try
             {
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
+                try { Application.EnableVisualStyles(); } catch { /* already enabled */ }
+                try { Application.SetCompatibleTextRenderingDefault(false); } catch { /* already set */ }
 
                 var form = new ReceiptPrintForm(html, printerName, result =>
                 {

@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Linq;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -39,7 +40,38 @@ public class PrintService
 
             if (OperatingSystem.IsWindows())
             {
-                Console.WriteLine("Attempting WebView2 styled HTML print...");
+                // Resolve / validate Windows printer name up front (wrong name = silent no-op).
+                var targetPrinter = string.IsNullOrWhiteSpace(printerName)
+                    ? config.WindowsPrinterName
+                    : printerName;
+                try
+                {
+                    var installed = GetAvailablePrinters();
+                    if (string.IsNullOrWhiteSpace(targetPrinter))
+                    {
+                        targetPrinter = GetDefaultPrinter();
+                        Console.WriteLine($"No printer specified — using default: {targetPrinter}");
+                    }
+                    else
+                    {
+                        var matched = installed.FirstOrDefault(p =>
+                            string.Equals(p, targetPrinter, StringComparison.OrdinalIgnoreCase));
+                        if (matched == null)
+                        {
+                            Console.WriteLine($"ERROR: Printer '{targetPrinter}' not installed. Available: {string.Join(", ", installed)}");
+                            return false;
+                        }
+                        // Use exact Windows name (case / spacing) so PrintAsync finds the queue.
+                        targetPrinter = matched;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"WARNING: Could not validate printer list: {ex.Message}");
+                }
+
+                printerName = targetPrinter;
+                Console.WriteLine($"Attempting WebView2 styled HTML print to '{printerName}'...");
                 if (HtmlWebViewPrinter.TryPrint(htmlContent, printerName))
                 {
                     Console.WriteLine("HTML printed successfully via WebView2");
@@ -186,13 +218,16 @@ public class PrintService
 
             Console.WriteLine($"Attempting to print to: {targetPrinter}");
 
-            // Verify printer exists
+            // Verify printer exists (case-insensitive; use exact Windows name)
             var availablePrinters = GetAvailablePrinters();
-            if (!availablePrinters.Contains(targetPrinter))
+            var matchedPrinter = availablePrinters.FirstOrDefault(p =>
+                string.Equals(p, targetPrinter, StringComparison.OrdinalIgnoreCase));
+            if (matchedPrinter == null)
             {
                 Console.WriteLine($"ERROR: Printer '{targetPrinter}' not found in available printers");
                 return false;
             }
+            targetPrinter = matchedPrinter;
 
             Console.WriteLine($"Printer '{targetPrinter}' found in available printers");
 
@@ -529,22 +564,98 @@ public class PrintService
         }
     }
 
+    private static readonly object PrinterCacheLock = new();
+    private static List<string>? CachedPrinters;
+    private static DateTime PrintersCachedAtUtc = DateTime.MinValue;
+    private static readonly TimeSpan PrinterCacheTtl = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan PrinterEnumTimeout = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// Cached snapshot only — never blocks on Windows spooler. Used by /health.
+    /// </summary>
+    public List<string> GetCachedPrintersOrEmpty()
+    {
+        lock (PrinterCacheLock)
+        {
+            return CachedPrinters != null
+                ? new List<string>(CachedPrinters)
+                : new List<string>();
+        }
+    }
+
     [SupportedOSPlatform("windows")]
     public List<string> GetAvailablePrinters()
     {
-        var printers = new List<string>();
-        foreach (string printer in PrinterSettings.InstalledPrinters)
+        lock (PrinterCacheLock)
         {
-            printers.Add(printer);
+            if (CachedPrinters != null && DateTime.UtcNow - PrintersCachedAtUtc < PrinterCacheTtl)
+                return new List<string>(CachedPrinters);
         }
-        return printers;
+
+        // InstalledPrinters can hang 20s+ with offline/network printers — never block the request thread that long.
+        var printers = new List<string>();
+        try
+        {
+            var enumTask = Task.Run(() =>
+            {
+                var list = new List<string>();
+                foreach (string printer in PrinterSettings.InstalledPrinters)
+                    list.Add(printer);
+                return list;
+            });
+
+            if (enumTask.Wait(PrinterEnumTimeout))
+            {
+                printers = enumTask.Result;
+            }
+            else
+            {
+                Console.WriteLine($"WARNING: Enumerating Windows printers timed out after {PrinterEnumTimeout.TotalSeconds}s");
+                lock (PrinterCacheLock)
+                {
+                    if (CachedPrinters != null)
+                        return new List<string>(CachedPrinters);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"ERROR listing printers: {ex.Message}");
+            lock (PrinterCacheLock)
+            {
+                if (CachedPrinters != null)
+                    return new List<string>(CachedPrinters);
+            }
+        }
+
+        lock (PrinterCacheLock)
+        {
+            CachedPrinters = printers;
+            PrintersCachedAtUtc = DateTime.UtcNow;
+            return new List<string>(printers);
+        }
     }
 
     [SupportedOSPlatform("windows")]
     public string GetDefaultPrinter()
     {
-        var printDoc = new PrintDocument();
-        return printDoc.PrinterSettings.PrinterName;
+        try
+        {
+            var task = Task.Run(() =>
+            {
+                var printDoc = new PrintDocument();
+                return printDoc.PrinterSettings.PrinterName;
+            });
+            if (task.Wait(PrinterEnumTimeout))
+                return task.Result;
+            Console.WriteLine("WARNING: GetDefaultPrinter timed out");
+            return string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"ERROR GetDefaultPrinter: {ex.Message}");
+            return string.Empty;
+        }
     }
 
     [SupportedOSPlatform("windows")]

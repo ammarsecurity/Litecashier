@@ -35,7 +35,7 @@ public class PrinterController : ControllerBase
             // Support both "windows" and "usb" types (USB printers in Windows are accessed via Windows API)
             if (type == "windows" || type == "usb")
             {
-                if (!printers.Contains(name))
+                if (!printers.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
                 {
                     return Ok(new
                     {

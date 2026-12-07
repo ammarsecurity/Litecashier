@@ -81,11 +81,8 @@ namespace RestaurantPOS.Controllers
             else
                 startDay = endDay = endDate!.Value.Date;
 
-            var tz = ResolveBusinessTimeZone();
-            var localStart = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
-            var localEndExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
-            fromUtc = TimeZoneInfo.ConvertTimeToUtc(localStart, tz);
-            toUtcExclusive = TimeZoneInfo.ConvertTimeToUtc(localEndExclusive, tz);
+            fromUtc = DateTime.SpecifyKind(startDay, DateTimeKind.Unspecified);
+            toUtcExclusive = DateTime.SpecifyKind(endDay.AddDays(1), DateTimeKind.Unspecified);
             return true;
         }
 
@@ -557,7 +554,7 @@ namespace RestaurantPOS.Controllers
             {
                 movement.ReceiptNumber = newReceipt;
             }
-            movement.UpdateDate = DateTime.UtcNow;
+            movement.UpdateDate = DateTime.Now;
 
             await _dbConfig.SaveChangesAsync();
             return Ok(new GlobalResponse<object>
@@ -597,7 +594,7 @@ namespace RestaurantPOS.Controllers
                 });
 
             movement.IsDeleted = true;
-            movement.UpdateDate = DateTime.UtcNow;
+            movement.UpdateDate = DateTime.Now;
             await _dbConfig.SaveChangesAsync();
 
             return Ok(new GlobalResponse<object>

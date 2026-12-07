@@ -222,8 +222,8 @@ namespace RestaurantPOS.Controllers
                     IsMain = request.IsMain ?? false,
                     IsPublicOrderPrinter = request.IsPublicOrderPrinter ?? false,
                     InsertByUserId = commercialUserId,
-                    InsertDate = DateTime.UtcNow,
-                    UpdateDate = DateTime.UtcNow,
+                    InsertDate = DateTime.Now,
+                    UpdateDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -471,9 +471,9 @@ namespace RestaurantPOS.Controllers
                     });
                 }
 
-                // Queue print on Print Server (WebView2 can take 30–60s; avoid blocking API / axios timeout → "canceled")
-                var printServerUrl = _configuration["PrintServer:Url"] ?? "http://localhost:5000";
-                var copies = request.Copies ?? 1;
+                // Print via local PrintServer and wait for real result (was fire-and-forget → false "تم الإرسال").
+                var printServerUrl = (_configuration["PrintServer:Url"] ?? "http://localhost:5000").TrimEnd('/');
+                var copies = Math.Max(1, request.Copies ?? 1);
                 var printerName = printer.PrinterName;
                 var printerType = printer.PrinterType;
                 var htmlContent = request.HtmlContent;
@@ -482,50 +482,88 @@ namespace RestaurantPOS.Controllers
                     ? JsonSerializer.Deserialize<object>(printer.Configuration)
                     : null;
 
-                _ = Task.Run(async () =>
+                using var httpClient = new HttpClient
+                {
+                    Timeout = TimeSpan.FromMinutes(3)
+                };
+
+                try
+                {
+                    var health = await httpClient.GetAsync($"{printServerUrl}/health");
+                    if (!health.IsSuccessStatusCode)
+                    {
+                        return StatusCode(503, new GlobalResponse<object>
+                        {
+                            Data = null,
+                            ErrorStatus = true,
+                            Message = "خادم الطباعة غير متاح — شغّل PrintServer على الجهاز"
+                        });
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "PrintServer health check failed at {Url}", printServerUrl);
+                    return StatusCode(503, new GlobalResponse<object>
+                    {
+                        Data = null,
+                        ErrorStatus = true,
+                        Message = "خادم الطباعة غير متصل (localhost:5000) — شغّل PrintServer ثم أعد المحاولة"
+                    });
+                }
+
+                var printData = new
+                {
+                    printerName,
+                    printerType,
+                    htmlContent,
+                    jsonData,
+                    configuration
+                };
+
+                var printed = 0;
+                string? lastError = null;
+                for (var i = 0; i < copies; i++)
                 {
                     try
                     {
-                        using var httpClient = new HttpClient
+                        var response = await httpClient.PostAsJsonAsync($"{printServerUrl}/print", printData);
+                        if (!response.IsSuccessStatusCode)
                         {
-                            Timeout = TimeSpan.FromMinutes(3)
-                        };
-
-                        var printData = new
-                        {
-                            printerName,
-                            printerType,
-                            htmlContent,
-                            jsonData,
-                            configuration
-                        };
-
-                        for (var i = 0; i < copies; i++)
-                        {
-                            var response = await httpClient.PostAsJsonAsync($"{printServerUrl}/print", printData);
-                            if (!response.IsSuccessStatusCode)
-                            {
-                                var errorContent = await response.Content.ReadAsStringAsync();
-                                _logger.LogError(
-                                    "Print server error for printer {PrinterId} copy {Copy}: {Error}",
-                                    id, i + 1, errorContent);
-                                break;
-                            }
+                            lastError = await response.Content.ReadAsStringAsync();
+                            _logger.LogError(
+                                "Print server error for printer {PrinterId} copy {Copy}: {Error}",
+                                id, i + 1, lastError);
+                            break;
                         }
+                        printed++;
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Background print failed for printer {PrinterId}", id);
+                        lastError = ex.Message;
+                        _logger.LogError(ex, "Print failed for printer {PrinterId} copy {Copy}", id, i + 1);
+                        break;
                     }
-                });
+                }
+
+                if (printed == 0)
+                {
+                    return StatusCode(500, new GlobalResponse<object>
+                    {
+                        Data = null,
+                        ErrorStatus = true,
+                        Message = string.IsNullOrWhiteSpace(lastError)
+                            ? "فشلت الطباعة — تحقق من اسم الطابعة في ويندوز وخادم الطباعة"
+                            : $"فشلت الطباعة: {lastError}"
+                    });
+                }
 
                 return Ok(new GlobalResponse<object>
                 {
-                    Data = new { Copies = copies, Queued = true },
+                    Data = new { Copies = printed, Queued = false },
                     ErrorStatus = false,
-                    Message = copies > 1
-                        ? $"تم إرسال {copies} أوامر طباعة إلى الطابعة"
-                        : "تم إرسال أمر الطباعة إلى الطابعة"
+                    Message = printed > 1
+                        ? $"تمت الطباعة بنجاح ({printed} نسخ)"
+                        : "تمت الطباعة بنجاح"
                 });
             }
             catch (Exception ex)
