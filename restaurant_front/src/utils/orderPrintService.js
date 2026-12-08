@@ -1,6 +1,7 @@
 import {
   PRINT_API_TIMEOUT_MS,
   buildStandaloneOrderReceiptHtml,
+  isPrinterVerdictError,
 } from "./receiptPrint.js";
 import { groupItemsForDepartmentPrinting } from "./tagHierarchy.js";
 
@@ -119,8 +120,9 @@ async function printViaPythonServer(printData) {
   }
 }
 
+/** @returns {Promise<"ok"|"failed"|"unreachable">} */
 async function printHtmlToPrinter(http, printerId, documentHtml) {
-  if (!printerId || !documentHtml) return false;
+  if (!printerId || !documentHtml) return "unreachable";
   try {
     const response = await http.post(
       `Printers/${printerId}/print`,
@@ -128,7 +130,7 @@ async function printHtmlToPrinter(http, printerId, documentHtml) {
       { timeout: PRINT_API_TIMEOUT_MS }
     );
     if (isApiSuccess(response)) {
-      return true;
+      return "ok";
     }
     console.warn("[orderPrint] API print rejected:", response.data?.message);
   } catch (error) {
@@ -136,8 +138,9 @@ async function printHtmlToPrinter(http, printerId, documentHtml) {
       "[orderPrint] API print failed:",
       error.response?.data?.message || error.message
     );
+    if (isPrinterVerdictError(error)) return "failed";
   }
-  return false;
+  return "unreachable";
 }
 
 async function printHtmlWithFallback(
@@ -146,8 +149,9 @@ async function printHtmlWithFallback(
   documentHtml,
   printData
 ) {
-  const apiOk = await printHtmlToPrinter(http, printerId, documentHtml);
-  if (apiOk) return true;
+  const apiResult = await printHtmlToPrinter(http, printerId, documentHtml);
+  if (apiResult === "ok") return true;
+  if (apiResult === "failed") return false;
 
   const printer = printData?.printerRecord;
   if (printer) {

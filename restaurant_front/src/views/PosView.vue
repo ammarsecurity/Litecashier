@@ -2077,6 +2077,7 @@ import {
   buildReceiptPrintDocument,
   PRINT_API_TIMEOUT_MS,
   RECEIPT_PRINT_STYLES_HTML,
+  isPrinterVerdictError,
 } from "@/utils/receiptPrint.js";
 import { resolveFloorPlanOverlaps } from "@/utils/floorPlanLayout.js";
 import posOrderPersistMixin from "@/mixins/posOrderPersistMixin.js";
@@ -4053,6 +4054,8 @@ export default {
               `Error printing ${tagName} to printer ${printerId}:`,
               error
             );
+            // The Print Server already tried this printer and reported why it failed.
+            if (isPrinterVerdictError(error)) return false;
           }
           if (printerName) {
             printData.printerName = printerName;

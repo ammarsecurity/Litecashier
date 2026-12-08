@@ -1539,6 +1539,7 @@ import {
   stripKitchenFinancialFromReceiptHtml,
   ensurePrintTableNumberInHtml,
   ensurePrintOrderCodeInHtml,
+  isPrinterVerdictError,
 } from "@/utils/receiptPrint.js";
 import {
   rootTags,
@@ -3363,6 +3364,8 @@ export default {
             );
           } catch (error) {
             console.error(`Error printing ${tagName} to printer ${printerId}:`, error);
+            // The Print Server already tried this printer and reported why it failed.
+            if (isPrinterVerdictError(error)) return false;
           }
           if (printerName) {
             printData.printerName = printerName;

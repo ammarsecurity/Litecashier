@@ -9,14 +9,37 @@ namespace PrintServer.Controllers;
 public class PrintController : ControllerBase
 {
     private readonly PrintService _printService;
-    private readonly ConfigurationService _configService;
+    private readonly ReceiptPrintPipeline _pipeline;
     private readonly ILogger<PrintController> _logger;
 
-    public PrintController(PrintService printService, ConfigurationService configService, ILogger<PrintController> logger)
+    public PrintController(PrintService printService, ReceiptPrintPipeline pipeline, ILogger<PrintController> logger)
     {
         _printService = printService;
-        _configService = configService;
+        _pipeline = pipeline;
         _logger = logger;
+    }
+
+    private IActionResult ToResponse(PrintOutcome outcome)
+    {
+        if (outcome.Success)
+        {
+            return Ok(new
+            {
+                success = true,
+                message = outcome.Message,
+                method = outcome.Method,
+                elapsedMs = outcome.ElapsedMs
+            });
+        }
+
+        return StatusCode(500, new
+        {
+            success = false,
+            error = "Print failed",
+            message = outcome.Message,
+            method = outcome.Method,
+            elapsedMs = outcome.ElapsedMs
+        });
     }
 
     [HttpPost]
@@ -25,8 +48,6 @@ public class PrintController : ControllerBase
         try
         {
             _logger.LogInformation("Received print request");
-            _logger.LogInformation($"Request data type: {requestData?.GetType().Name}");
-            _logger.LogInformation($"Request data: {System.Text.Json.JsonSerializer.Serialize(requestData)}");
 
             if (requestData == null)
             {
@@ -61,42 +82,14 @@ public class PrintController : ControllerBase
             _logger.LogInformation($"HTML Content Length: {data.HtmlContent?.Length ?? 0}");
 
             var htmlContent = data.HtmlContent;
-
-            bool success;
-
-            if (!string.IsNullOrWhiteSpace(htmlContent))
-            {
-                _logger.LogInformation("Using HTML content for printing");
-                success = _printService.PrintHtmlContent(htmlContent, printerName);
-            }
-            else
+            if (string.IsNullOrWhiteSpace(htmlContent))
             {
                 _logger.LogInformation("No HTML content, formatting receipt from JSON data as HTML");
-                var receiptHtml = ReceiptPrintStyles.EnsureFullDocument(_printService.FormatReceipt(data));
-                _logger.LogInformation($"Formatted receipt HTML length: {receiptHtml.Length} characters");
-                success = _printService.PrintHtmlContent(receiptHtml, printerName);
+                htmlContent = _printService.FormatReceipt(data);
             }
 
-            if (success)
-            {
-                _logger.LogInformation("PRINT SUCCESS - Job sent to printer queue");
-                return Ok(new
-                {
-                    success = true,
-                    message = "Receipt printed successfully",
-                    note = "Print job sent to printer queue. If nothing printed, check printer status and console logs."
-                });
-            }
-            else
-            {
-                _logger.LogWarning("PRINT FAILED - PrintService returned false");
-                return StatusCode(500, new
-                {
-                    error = "Print failed",
-                    message = "Could not send to printer",
-                    details = new[] { "Check console for detailed error messages", "Verify printer is online and properly configured" }
-                });
-            }
+            var outcome = await _pipeline.PrintAsync(htmlContent, printerName, HttpContext.RequestAborted);
+            return ToResponse(outcome);
         }
         catch (Exception ex)
         {
@@ -112,7 +105,7 @@ public class PrintController : ControllerBase
     }
 
     [HttpPost("html")]
-    public IActionResult PrintHtml([FromBody] PrintRequest? data)
+    public async Task<IActionResult> PrintHtml([FromBody] PrintRequest? data)
     {
         try
         {
@@ -123,30 +116,8 @@ public class PrintController : ControllerBase
                 return BadRequest(new { error = "No HTML content provided" });
             }
 
-            var htmlContent = data.HtmlContent;
-            _logger.LogInformation($"HTML content length: {htmlContent.Length} characters");
-
-            var printerName = data.PrinterName;
-            var printerType = data.PrinterType ?? "windows";
-
-            var success = _printService.PrintHtmlContent(htmlContent, printerName);
-
-            if (success)
-            {
-                return Ok(new
-                {
-                    success = true,
-                    message = "HTML content printed successfully"
-                });
-            }
-            else
-            {
-                return StatusCode(500, new
-                {
-                    error = "Print failed",
-                    message = "Could not print HTML content. Check console for details."
-                });
-            }
+            var outcome = await _pipeline.PrintAsync(data.HtmlContent, data.PrinterName, HttpContext.RequestAborted);
+            return ToResponse(outcome);
         }
         catch (Exception ex)
         {

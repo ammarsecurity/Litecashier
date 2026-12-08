@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Printing;
 using System.Linq;
+using Microsoft.Win32;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -71,11 +72,34 @@ public class PrintService
                 }
 
                 printerName = targetPrinter;
+                if (!string.IsNullOrWhiteSpace(printerName) && PrefersRawEscPos(printerName))
+                {
+                    Console.WriteLine($"Thermal printer '{printerName}' — ESC/POS raster (this driver rejects HTML print jobs).");
+                    RawPrinterHelper.DeleteStuckHtmlJobs(printerName);
+                    if (ReceiptRasterPrinter.TryPrint(htmlContent, printerName))
+                    {
+                        Console.WriteLine("Receipt printed via ESC/POS raster");
+                        return true;
+                    }
+
+                    Console.WriteLine("ERROR: ESC/POS raster print failed");
+                    return false;
+                }
+
                 Console.WriteLine($"Attempting WebView2 styled HTML print to '{printerName}'...");
                 if (HtmlWebViewPrinter.TryPrint(htmlContent, printerName))
                 {
-                    Console.WriteLine("HTML printed successfully via WebView2");
-                    return true;
+                    if (!string.IsNullOrWhiteSpace(printerName)
+                        && RawPrinterHelper.HasErrorJob(printerName, "data_text_html"))
+                    {
+                        Console.WriteLine("ERROR: Spooler rejected the HTML job even though WebView2 reported success");
+                        RawPrinterHelper.DeleteStuckHtmlJobs(printerName);
+                    }
+                    else
+                    {
+                        Console.WriteLine("HTML printed successfully via WebView2");
+                        return true;
+                    }
                 }
 
                 Console.WriteLine("WebView2 print failed, trying legacy WebBrowser...");
@@ -102,6 +126,32 @@ public class PrintService
             Console.WriteLine(ex.StackTrace);
             return false;
         }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static bool PrefersRawEscPos(string printerName)
+    {
+        var name = printerName.ToLowerInvariant();
+        if (name.Contains("pos-") || name.Contains("pos80") || name.Contains("pos 80")
+            || name.Contains("thermal") || name.Contains("xprinter") || name.Contains("gprinter")
+            || name.Contains("rongta") || name.Contains("epson tm") || name.Contains("58mm")
+            || name.Contains("80mm"))
+            return true;
+
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(
+                $@"SYSTEM\CurrentControlSet\Control\Print\Printers\{printerName}");
+            var port = key?.GetValue("Port") as string ?? "";
+            if (port.Contains("POS", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"WARNING: Could not read printer port: {ex.Message}");
+        }
+
+        return false;
     }
 
     [SupportedOSPlatform("windows")]

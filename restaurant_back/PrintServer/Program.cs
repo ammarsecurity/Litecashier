@@ -21,9 +21,12 @@ builder.Services.AddCors(options =>
 // Register services
 builder.Services.AddSingleton<ConfigurationService>();
 builder.Services.AddScoped<PrintService>();
+// One long-lived WebView2 for all receipts (a new one per print cost seconds each time).
+builder.Services.AddSingleton<ReceiptRenderer>();
+builder.Services.AddSingleton<ReceiptPrintPipeline>();
 
-// Bind all interfaces so LAN clients can reach PrintServer (same as cashier)
-builder.WebHost.UseUrls("http://0.0.0.0:5000");
+// IPv4 + IPv6. 0.0.0.0 leaves [::1] closed, so http://localhost:5000 fails on many clients.
+builder.WebHost.UseUrls("http://*:5000");
 
 var app = builder.Build();
 
@@ -48,7 +51,7 @@ Console.WriteLine("Restaurant POS Print Server (C#)");
 Console.WriteLine("=" + new string('=', 49));
 Console.WriteLine("Windows Print API Available: True");
 Console.WriteLine("=" + new string('=', 49));
-Console.WriteLine("Starting server on http://0.0.0.0:5000");
+Console.WriteLine("Starting server on http://*:5000 (IPv4 + IPv6, LAN and localhost)");
 Console.WriteLine("Endpoints:");
 Console.WriteLine("  GET  /health - Health check");
 Console.WriteLine("  POST /print - Print receipt (JSON)");
@@ -58,5 +61,30 @@ Console.WriteLine("  GET  /config - Get server configuration");
 Console.WriteLine("  PUT  /config - Update server configuration");
 Console.WriteLine("  PUT  /config/printer - Set default printer");
 Console.WriteLine("=" + new string('=', 49));
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    // Start the browser now so the first receipt does not pay for it.
+    var renderer = app.Services.GetRequiredService<ReceiptRenderer>();
+    renderer.Start();
+    _ = renderer.WarmUpAsync();
+
+    _ = Task.Run(() =>
+    {
+        try
+        {
+            using var scope = app.Services.CreateScope();
+            var printService = scope.ServiceProvider.GetRequiredService<PrintService>();
+            var printers = printService.GetAvailablePrinters();
+            Console.WriteLine($"Cached {printers.Count} Windows printer(s).");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Printer cache warmup failed: {ex.Message}");
+        }
+    });
+});
+
+app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<ReceiptRenderer>().Dispose());
 
 app.Run();

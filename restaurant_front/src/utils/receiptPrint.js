@@ -9,6 +9,16 @@ export const PRINT_SERVER_FETCH_TIMEOUT_MS = 90000;
 /** Axios timeout for api/Printers/{id}/print (API returns quickly after queueing). */
 export const PRINT_API_TIMEOUT_MS = 60000;
 
+/**
+ * True when api/Printers/{id}/print reached the Print Server and the printer itself failed
+ * (HTTP 500). Retrying through the direct localhost:5000 fallback would only repeat the same
+ * failure and double the wait, so callers skip the fallback in that case. A 503 (Print Server
+ * not reachable from the API, e.g. cloud backend) or a network error still falls back.
+ */
+export function isPrinterVerdictError(error) {
+  return error?.response?.status === 500;
+}
+
 /** Local Cairo font for print HTML (Print Server serves /fonts on :5000; file:// receipts cannot use relative /fonts). */
 export const RECEIPT_PRINT_CAIRO_FONT_HTML = '<link rel="stylesheet" href="http://127.0.0.1:5000/fonts/cairo.css">';
 

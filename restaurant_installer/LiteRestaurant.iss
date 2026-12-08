@@ -3,7 +3,7 @@
 ; Safe for upgrades: keeps DB connection, Images, ProgramData; applies EF migrations only (never wipes MySQL).
 
 #define MyAppName "LiteRestaurant"
-#define MyAppVersion "1.0.5"
+#define MyAppVersion "1.0.6"
 #define MyAppPublisher "LiteRestaurant"
 #define MyAppExeName "LiteRestaurant.exe"
 

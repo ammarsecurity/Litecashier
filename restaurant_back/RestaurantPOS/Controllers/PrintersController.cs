@@ -42,6 +42,29 @@ namespace RestaurantPOS.Controllers
             return user?.InsertByUserId ?? userId;
         }
 
+        private static string ReadPrintServerError(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body))
+                return "فشلت الطباعة — تحقق من خادم الطباعة";
+
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.TryGetProperty("message", out var message))
+                {
+                    var text = message.GetString();
+                    if (!string.IsNullOrWhiteSpace(text))
+                        return text;
+                }
+            }
+            catch
+            {
+                // Body was not JSON.
+            }
+
+            return body.Length > 300 ? body[..300] : body;
+        }
+
         // GET: api/Printers
         [AuthorizeSection("printServer", Roles = "Commercial,Admin,POS,Waiter")]
         [HttpGet]
@@ -482,14 +505,17 @@ namespace RestaurantPOS.Controllers
                     ? JsonSerializer.Deserialize<object>(printer.Configuration)
                     : null;
 
+                // Below the frontend's 60s so the browser never gives up first and retries
+                // the same receipt through its direct fallback (that printed duplicates).
                 using var httpClient = new HttpClient
                 {
-                    Timeout = TimeSpan.FromMinutes(3)
+                    Timeout = TimeSpan.FromSeconds(45)
                 };
 
                 try
                 {
-                    var health = await httpClient.GetAsync($"{printServerUrl}/health");
+                    using var healthCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    var health = await httpClient.GetAsync($"{printServerUrl}/health", healthCts.Token);
                     if (!health.IsSuccessStatusCode)
                     {
                         return StatusCode(503, new GlobalResponse<object>
@@ -529,7 +555,7 @@ namespace RestaurantPOS.Controllers
                         var response = await httpClient.PostAsJsonAsync($"{printServerUrl}/print", printData);
                         if (!response.IsSuccessStatusCode)
                         {
-                            lastError = await response.Content.ReadAsStringAsync();
+                            lastError = ReadPrintServerError(await response.Content.ReadAsStringAsync());
                             _logger.LogError(
                                 "Print server error for printer {PrinterId} copy {Copy}: {Error}",
                                 id, i + 1, lastError);
@@ -553,7 +579,7 @@ namespace RestaurantPOS.Controllers
                         ErrorStatus = true,
                         Message = string.IsNullOrWhiteSpace(lastError)
                             ? "فشلت الطباعة — تحقق من اسم الطابعة في ويندوز وخادم الطباعة"
-                            : $"فشلت الطباعة: {lastError}"
+                            : lastError
                     });
                 }
 
