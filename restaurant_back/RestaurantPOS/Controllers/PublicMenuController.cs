@@ -11,6 +11,8 @@ using RestaurantPOS.Models;
 using RestaurantPOS.Models.Requests;
 using RestaurantPOS.Models.Response;
 using RestaurantPOS.Services;
+using RestaurantPOS.Services.OnlineSync;
+using RestaurantPOS.Models.OnlineSync;
 
 namespace RestaurantPOS.Controllers
 {
@@ -25,6 +27,9 @@ namespace RestaurantPOS.Controllers
         private readonly IHubContext<OrderHub> _hubContext;
         private readonly ICardPaymentProcessingService _cardPaymentProcessing;
         private readonly IOrderCheckoutService _orderCheckoutService;
+        private readonly IOnlineSyncServerService _onlineSync;
+
+        private const string RestaurantOfflineMessage = "المطعم غير متاح لاستقبال الطلبات الأونلاين حالياً. يرجى المحاولة بعد قليل.";
 
         public PublicMenuController(
             ILogger<PublicMenuController> logger,
@@ -32,7 +37,8 @@ namespace RestaurantPOS.Controllers
             IConfiguration configuration,
             IHubContext<OrderHub> hubContext,
             ICardPaymentProcessingService cardPaymentProcessing,
-            IOrderCheckoutService orderCheckoutService)
+            IOrderCheckoutService orderCheckoutService,
+            IOnlineSyncServerService onlineSync)
         {
             _logger = logger;
             _dbConfig = dbConfig;
@@ -40,6 +46,7 @@ namespace RestaurantPOS.Controllers
             _hubContext = hubContext;
             _cardPaymentProcessing = cardPaymentProcessing;
             _orderCheckoutService = orderCheckoutService;
+            _onlineSync = onlineSync;
         }
 
         /// <summary>
@@ -121,11 +128,15 @@ namespace RestaurantPOS.Controllers
                     Code = item.Code
                 }).ToList();
 
+                var orderingState = await _onlineSync.GetOrderingStateAsync(commercialUserId);
+
                 var publicMenu = new PublicMenuDto
                 {
                     RestaurantName = commercialUser.RestaurantName ?? commercialUser.Name,
                     Logo = string.IsNullOrEmpty(commercialUser.Logo) ? null : imageBaseUrl + commercialUser.Logo,
-                    Items = menuItems
+                    Items = menuItems,
+                    AcceptingOrders = orderingState.AcceptingOrders,
+                    OrderingUnavailableMessage = orderingState.AcceptingOrders ? null : RestaurantOfflineMessage
                 };
 
                 return Ok(new GlobalResponse<PublicMenuDto>
@@ -254,8 +265,19 @@ namespace RestaurantPOS.Controllers
                 });
             }
 
-            var cardPaymentEnabled = await _dbConfig.PaymentDevices
-                .AnyAsync(d => !d.IsDeleted && d.IsActive && d.InsertByUserId == commercialUserId);
+            // Card payment is optional on the public page: if the payment-device
+            // schema is unavailable, report "disabled" instead of failing the page.
+            bool cardPaymentEnabled;
+            try
+            {
+                cardPaymentEnabled = await _dbConfig.PaymentDevices
+                    .AnyAsync(d => !d.IsDeleted && d.IsActive && d.InsertByUserId == commercialUserId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Payment capabilities check failed for commercial user {CommercialUserId}", commercialUserId);
+                cardPaymentEnabled = false;
+            }
 
             return Ok(new GlobalResponse<object>
             {
@@ -427,6 +449,42 @@ namespace RestaurantPOS.Controllers
                     });
                 }
 
+                if (request.CustomerOrderItem.Any(x => x.Quantity <= 0 || x.Quantity > 1000))
+                {
+                    return BadRequest(new GlobalResponse<object>
+                    {
+                        Data = null,
+                        ErrorStatus = true,
+                        Message = "كمية غير صحيحة"
+                    });
+                }
+
+                // Restaurant linked to a local install: take orders only while that install is online.
+                var orderingState = await _onlineSync.GetOrderingStateAsync(commercialUserId);
+                if (!orderingState.AcceptingOrders)
+                {
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable, new GlobalResponse<object>
+                    {
+                        Data = null,
+                        ErrorStatus = true,
+                        Message = RestaurantOfflineMessage
+                    });
+                }
+
+                if (string.Equals(request.OrderType, "Delivery", StringComparison.OrdinalIgnoreCase))
+                {
+                    request.OrderType = "Delivery";
+                    if (string.IsNullOrWhiteSpace(request.DeliveryPhoneNumber) || string.IsNullOrWhiteSpace(request.DeliveryAddress))
+                    {
+                        return BadRequest(new GlobalResponse<object>
+                        {
+                            Data = null,
+                            ErrorStatus = true,
+                            Message = "رقم الهاتف والعنوان مطلوبان لطلبات التوصيل"
+                        });
+                    }
+                }
+
                 // Load items for this commercial user
                 var items = await _dbConfig.Items
                     .Include(x => x.User)
@@ -567,13 +625,11 @@ namespace RestaurantPOS.Controllers
                     DeliveryPhoneNumber = request.DeliveryPhoneNumber,
                     DeliveryCustomerName = request.DeliveryCustomerName,
                     DeliveryFee = request.DeliveryFee,
-                    DiscountType = request.DiscountType,
-                    DiscountValue = request.DiscountValue,
-                    DiscountAmount = request.DiscountAmount,
-                    DiscountPercent = request.DiscountPercent,
+                    // Anonymous endpoint: totals come from the server prices, never from the client.
                     OrderSubTotal = orderSubTotal,
-                    OrderTotalAfterDiscount = request.OrderTotalAfterDiscount ?? orderSubTotal,
-                    DeliveryAssignedAt = deliveryDriverId.HasValue ? DateTime.Now : null
+                    OrderTotalAfterDiscount = orderSubTotal,
+                    DeliveryAssignedAt = deliveryDriverId.HasValue ? DateTime.Now : null,
+                    OnlineSyncStatus = orderingState.Linked ? OnlineOrderSyncStatuses.AwaitingLocal : null
                 };
 
                 _dbConfig.CustomerOrders.Add(newOrder);
@@ -605,6 +661,9 @@ namespace RestaurantPOS.Controllers
                             Quantity = itemRequest.Quantity,
                             ItemId = itemRequest.ItemId,
                             InsertByUserId = commercialUserId,
+                            Notes = string.IsNullOrWhiteSpace(itemRequest.Notes)
+                                ? null
+                                : itemRequest.Notes.Trim().Length > 500 ? itemRequest.Notes.Trim()[..500] : itemRequest.Notes.Trim(),
                         };
 
                         insertItems.Add(newOrderItem);
@@ -1380,6 +1439,11 @@ namespace RestaurantPOS.Controllers
         public string RestaurantName { get; set; } = string.Empty;
         public string? Logo { get; set; }
         public List<PublicMenuItemDto> Items { get; set; } = new List<PublicMenuItemDto>();
+
+        /// <summary>False while a restaurant linked to a local install is offline (online orders are paused).</summary>
+        public bool AcceptingOrders { get; set; } = true;
+
+        public string? OrderingUnavailableMessage { get; set; }
     }
 
     // DTO for public menu items

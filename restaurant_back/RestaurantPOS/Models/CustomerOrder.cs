@@ -99,6 +99,20 @@ namespace RestaurantPOS.Models
 
         public List<CreditSettlement>? CreditSettlements { get; set; }
 
+        /// <summary>النسخة المحلية: رقم الطلب على السيرفر السحابي عندما يكون الطلب مستورداً من المنيو الأونلاين.</summary>
+        public int? OnlineOrderId { get; set; }
+
+        /// <summary>آخر حالة أُرسلت للسيرفر السحابي (النسخة المحلية فقط).</summary>
+        [MaxLength(200)]
+        public string? OnlineStatusSignature { get; set; }
+
+        /// <summary>السيرفر السحابي: حالة تسليم الطلب للنسخة المحلية (AwaitingLocal, Received, Rejected, Expired).</summary>
+        [MaxLength(20)]
+        public string? OnlineSyncStatus { get; set; }
+
+        /// <summary>السيرفر السحابي: وقت استلام النسخة المحلية للطلب.</summary>
+        public DateTime? OnlineReceivedAt { get; set; }
+
         // علاقة many-to-many مع الطاولات
         public List<Restaurant.OrderTable>? OrderTables { get; set; }
 

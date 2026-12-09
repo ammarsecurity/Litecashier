@@ -29,6 +29,10 @@ namespace RestaurantPOS.Models
         public string? Tags { get; set; }
         [Required]
         public string? Code { get; set; }
+
+        /// <summary>معرّف ثابت (GUID) لمطابقة الصنف بين النسخة المحلية والسحابية.</summary>
+        [MaxLength(36)]
+        public string? SyncId { get; set; }
         [JsonIgnore]
         public List<CustomerOrderItem> CustomerOrderItems { get; set; }
     }

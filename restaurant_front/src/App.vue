@@ -27,7 +27,11 @@ export default {
       const token = localStorage.getItem('token');
       if (!token) return false;
       const route = this.$route;
-      if (route.meta && route.meta.requiresAuth === false) return false;
+      // Before the first navigation resolves, $route is the empty START route
+      // (no meta). Mounting the FAB then fires authenticated polling on public
+      // pages such as /order/:id, so wait for a matched route.
+      if (!route || !route.matched || route.matched.length === 0) return false;
+      if (route.matched.some((r) => r.meta && r.meta.requiresAuth === false)) return false;
       if (route.path === '/login' || route.path === '/register' || route.path === '/logout') return false;
       return true;
     },

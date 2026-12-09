@@ -28,6 +28,7 @@ import PaymentDevicesView from '../views/PaymentDevicesView.vue'
 import CardPaymentsView from '../views/CardPaymentsView.vue'
 import DeferredPaymentsView from '../views/DeferredPaymentsView.vue'
 import DatabaseSyncView from '../views/DatabaseSyncView.vue'
+import OnlineSyncView from '../views/OnlineSyncView.vue'
 import SettingsView from '../views/SettingsView.vue'
 import { i18n } from '../main'
 import { managerCanAccessPath } from '../navigation/sectionRegistry.js'
@@ -353,6 +354,15 @@ const routes = [
     meta: {
       requiresAuth: true,
       roles: ['Commercial', 'Admin']
+    }
+  },
+  {
+    path: '/online-sync',
+    name: 'onlineSync',
+    component: OnlineSyncView,
+    meta: {
+      requiresAuth: true,
+      roles: ['Commercial']
     }
   },
   {

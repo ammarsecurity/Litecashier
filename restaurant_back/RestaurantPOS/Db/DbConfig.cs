@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using RestaurantPOS.Models;
 using RestaurantPOS.Models.Restaurant;
 using RestaurantPOS.Models.Sync;
+using RestaurantPOS.Models.OnlineSync;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -91,6 +92,9 @@ namespace RestaurantPOS.Db
         public DbSet<SyncWatermark> SyncWatermarks { get; set; }
         public DbSet<SyncFileWatermark> SyncFileWatermarks { get; set; }
         public DbSet<TenantSyncSettings> TenantSyncSettings { get; set; }
+
+        public DbSet<OnlineSyncLink> OnlineSyncLinks { get; set; }
+        public DbSet<OnlineSyncClient> OnlineSyncClients { get; set; }
 
 
 
@@ -221,6 +225,19 @@ namespace RestaurantPOS.Db
 
             modelBuilder.Entity<SyncRun>()
                 .HasIndex(x => new { x.CommercialUserId, x.StartedAt });
+
+            modelBuilder.Entity<OnlineSyncLink>()
+                .HasIndex(x => x.CommercialUserId)
+                .IsUnique();
+            modelBuilder.Entity<OnlineSyncLink>()
+                .HasIndex(x => x.KeyHash);
+            modelBuilder.Entity<OnlineSyncClient>()
+                .HasIndex(x => x.CommercialUserId)
+                .IsUnique();
+            modelBuilder.Entity<Item>().HasIndex(x => x.SyncId);
+            modelBuilder.Entity<Tag>().HasIndex(x => x.SyncId);
+            modelBuilder.Entity<CustomerOrder>().HasIndex(x => x.OnlineOrderId);
+            modelBuilder.Entity<CustomerOrder>().HasIndex(x => x.OnlineSyncStatus);
 
             modelBuilder.Entity<User>().HasData(
                                new User

@@ -22,5 +22,9 @@ namespace RestaurantPOS.Models
         public Tag? Parent { get; set; }
 
         public ICollection<Tag> Children { get; set; } = new List<Tag>();
+
+        /// <summary>معرّف ثابت (GUID) لمطابقة القسم بين النسخة المحلية والسحابية.</summary>
+        [MaxLength(36)]
+        public string? SyncId { get; set; }
     }
 }

@@ -152,6 +152,12 @@ export function buildNavItems(t) {
       icon: "cloud-upload-fill",
     },
     {
+      name: "onlineSync",
+      label: t("onlineSyncTitle") || "ربط المنيو الأونلاين",
+      link: "/online-sync",
+      icon: "globe2",
+    },
+    {
       name: "settings",
       label: t("settingsTitle") || "الإعدادات",
       link: "/settings",

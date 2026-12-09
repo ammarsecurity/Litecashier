@@ -80,6 +80,7 @@ const SECTION_DESC_KEYS = {
   paymentDevices: "hubDescPaymentDevices",
   cardPayments: "hubDescCardPayments",
   databaseSync: "hubDescDatabaseSync",
+  onlineSync: "hubDescOnlineSync",
   settings: "hubDescSettings",
 };
 
@@ -108,6 +109,7 @@ const SECTION_TONES = {
   printServer: "slate",
   auditLog: "indigo",
   databaseSync: "slate",
+  onlineSync: "sky",
   profile: "blue",
   "dashboard-home": "teal",
   dashboard: "teal",

@@ -1714,6 +1714,7 @@ namespace RestaurantPOS.Controllers
 
 
         [AuthorizeSection("category", Roles = "Commercial,POS,Admin")]
+        [BlockWhenMenuManagedLocally]
         [HttpPost("AddTag")]
         public async Task<ActionResult<GlobalResponse<Tag>>> AddTag(TagRequset request)
         {
@@ -1916,6 +1917,7 @@ namespace RestaurantPOS.Controllers
         // updata tag
         // Update User 
         [AuthorizeSection("category", Roles = "Commercial,Admin")]
+        [BlockWhenMenuManagedLocally]
         [HttpPut("UpdateTag")]
         public async Task<ActionResult<GlobalResponse<Tag>>> UpdateTag(TagRequset request, int id)
         {
@@ -2059,6 +2061,7 @@ namespace RestaurantPOS.Controllers
         }
 
         [AuthorizeSection("category", Roles = "Commercial")]
+        [BlockWhenMenuManagedLocally]
         [HttpDelete("DeleteTag")]
         public async Task<ActionResult<GlobalResponse<int>>> DeleteTag(int id)
         {
@@ -2610,6 +2613,7 @@ namespace RestaurantPOS.Controllers
         }
 
         [Authorize(Roles = "Admin,Commercial")]
+        [BlockWhenMenuManagedLocally]
         [HttpPost("AddMultipleItems")]
         public async Task<ActionResult<GlobalResponse<List<Item>>>> AddMultipleItems(List<GeneratedItemDto> items)
         {
@@ -2693,6 +2697,7 @@ namespace RestaurantPOS.Controllers
         }
 
         [Authorize(Roles = "Admin,Commercial")]
+        [BlockWhenMenuManagedLocally]
         [HttpPost("AddMultipleTags")]
         public async Task<ActionResult<GlobalResponse<List<Tag>>>> AddMultipleTags(List<TagRequset> tags)
         {
@@ -2764,6 +2769,7 @@ namespace RestaurantPOS.Controllers
 
         // add item 
         [AuthorizeSection("items", Roles = "Commercial,POS")]
+        [BlockWhenMenuManagedLocally]
         [HttpPost("AddItem")]
         public async Task<ActionResult<GlobalResponse<Item>>> AddItem([FromForm] ItemRequest request)
         {
@@ -2812,6 +2818,7 @@ namespace RestaurantPOS.Controllers
 
         // update item 
         [AuthorizeSection("items", Roles = "Commercial")]
+        [BlockWhenMenuManagedLocally]
         [HttpPut("UpdateItem")]
         public async Task<ActionResult<GlobalResponse<Item>>> UpdateItem([FromForm]  ItemRequest request, int id)
         {
@@ -2894,6 +2901,7 @@ namespace RestaurantPOS.Controllers
         }
 
         [AuthorizeSection("items", Roles = "Commercial")]
+        [BlockWhenMenuManagedLocally]
         [HttpDelete("DeleteItem")]
         public async Task<ActionResult<GlobalResponse<int>>> DeleteItem(int id)
         {
@@ -6500,6 +6508,7 @@ namespace RestaurantPOS.Controllers
 
         // POST: api/Admin/UploadItemImage/{itemId}
         [AuthorizeSection("items", Roles = "Commercial,POS")]
+        [BlockWhenMenuManagedLocally]
         [HttpPost("UploadItemImage/{itemId}")]
         public async Task<ActionResult<GlobalResponse<object>>> UploadItemImage(int itemId, [FromForm] IFormFile image)
         {
@@ -6569,6 +6578,7 @@ namespace RestaurantPOS.Controllers
 
         // POST: api/Admin/UploadMultipleItemImages
         [AuthorizeSection("items", Roles = "Commercial,POS")]
+        [BlockWhenMenuManagedLocally]
         [HttpPost("UploadMultipleItemImages")]
         public async Task<ActionResult<GlobalResponse<object>>> UploadMultipleItemImages([FromForm] List<IFormFile> images, [FromForm] List<int> itemIds)
         {
@@ -6693,6 +6703,7 @@ namespace RestaurantPOS.Controllers
         }
 
         [Authorize(Roles = "Admin,Commercial")]
+        [BlockWhenMenuManagedLocally]
         [HttpPost("GenerateItemImageWithAI")]
         public async Task<ActionResult<GlobalResponse<string>>> GenerateItemImageWithAI(GenerateItemImageRequest request)
         {

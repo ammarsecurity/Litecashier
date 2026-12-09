@@ -24,6 +24,7 @@ export const ASSIGNABLE_SECTION_KEYS = [
   "cardPayments",
   "deferredPayments",
   "databaseSync",
+  "onlineSync",
 ];
 
 /** Route path → section key (first match wins). */
@@ -47,6 +48,7 @@ const ROUTE_SECTION_MAP = [
   { prefix: "/card-payments", key: "cardPayments" },
   { prefix: "/deferred-payments", key: "deferredPayments" },
   { prefix: "/database-sync", key: "databaseSync" },
+  { prefix: "/online-sync", key: "onlineSync" },
   { prefix: "/order-queue", key: "orderQueue" },
   { prefix: "/public-orders", key: "publicOrders" },
   { prefix: "/category", key: "category" },
@@ -128,4 +130,5 @@ export const SECTION_I18N_KEYS = {
   cardPayments: "cardPaymentTransactions",
   deferredPayments: "deferredPaymentsTitle",
   databaseSync: "databaseSyncTitle",
+  onlineSync: "onlineSyncTitle",
 };

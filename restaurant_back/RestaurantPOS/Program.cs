@@ -96,6 +96,14 @@ builder.Services.AddScoped<RestaurantPOS.Services.Sync.IDatabaseSyncService, Res
 builder.Services.AddScoped<RestaurantPOS.Services.Sync.IFileSyncService, RestaurantPOS.Services.Sync.FileSyncService>();
 builder.Services.AddHostedService<RestaurantPOS.Services.Sync.DatabaseSyncBackgroundService>();
 
+// Online menu sync: local install (client) <-> cloud server
+builder.Services.Configure<RestaurantPOS.Configuration.OnlineSyncOptions>(
+    builder.Configuration.GetSection(RestaurantPOS.Configuration.OnlineSyncOptions.SectionName));
+builder.Services.AddHttpClient(RestaurantPOS.Services.OnlineSync.OnlineSyncClientService.HttpClientName);
+builder.Services.AddScoped<RestaurantPOS.Services.OnlineSync.IOnlineSyncServerService, RestaurantPOS.Services.OnlineSync.OnlineSyncServerService>();
+builder.Services.AddScoped<RestaurantPOS.Services.OnlineSync.IOnlineSyncClientService, RestaurantPOS.Services.OnlineSync.OnlineSyncClientService>();
+builder.Services.AddHostedService<RestaurantPOS.Services.OnlineSync.OnlineSyncClientBackgroundService>();
+
 builder.Services.AddAutoMapper(typeof(Program));
 
 builder.Services.AddSingleton(new MapperConfiguration(cfg =>
@@ -270,6 +278,19 @@ using (var scope = app.Services.CreateScope())
     {
         migrateLogger.LogWarning(ex, "تعذر التأكد من أعمدة Printers/PayrollLines/Users الإضافية.");
     }
+
+    // جداول وأعمدة مزامنة المنيو الأونلاين (idempotent؛ السحابة تعمل بدون ترحيلات تلقائية)
+    if (db.Database.ProviderName?.Contains("MySql", StringComparison.OrdinalIgnoreCase) == true)
+    {
+        try
+        {
+            db.Database.ExecuteSqlRaw(OnlineSyncSchemaSql.EnsureSchemaSql());
+        }
+        catch (Exception ex)
+        {
+            migrateLogger.LogError(ex, "تعذر تجهيز جداول مزامنة المنيو الأونلاين.");
+        }
+    }
 }
 
 // Seed database on startup
@@ -347,7 +368,7 @@ app.Use(async (context, next) =>
         "/Loyalty", "/PublicMenu", "/Sync", "/PaymentDevices", "/CardPayments",
         "/CreditAccounts", "/Expenses", "/ExpenseCategories", "/Customers",
         "/Employees", "/DeliveryDrivers", "/Printers", "/TagPrinters", "/AuditLog",
-        "/Payroll", "/Items", "/Users", "/Orders", "/Reports"
+        "/Payroll", "/Items", "/Users", "/Orders", "/Reports", "/OnlineSync"
     ];
     var isApiPath = apiPrefixes.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 

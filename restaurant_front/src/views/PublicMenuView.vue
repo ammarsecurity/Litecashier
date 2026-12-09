@@ -1,1338 +1,522 @@
 <template>
-  <div class="pm" :class="{ 'pm--no-order': !showPublicOrdering }">
-    <!-- Hero -->
-    <header class="pm-hero">
-      <div class="pm-hero-bg"></div>
-      <div class="pm-hero-inner">
-        <div class="pm-brand">
-          <div class="pm-logo-wrap">
-            <img
-              :src="restaurantLogo && !logoError ? restaurantLogo : BRAND_LOGO"
-              alt=""
-              class="pm-logo"
-              :class="{ 'pm-logo--brand-fallback': !restaurantLogo || logoError }"
-              @error="logoError = true"
-            />
-          </div>
-          <div class="pm-brand-text">
-            <p class="pm-eyebrow">{{ $t('publicMenu') || 'قائمة الطعام' }}</p>
-            <h1 class="pm-title">{{ restaurantName || 'قائمة الطعام' }}</h1>
-            <p class="pm-tagline">{{ $t('enjoyMeals') || 'استمتع بأشهى المأكولات' }}</p>
-          </div>
+  <div class="po po--menu">
+    <!-- Header -->
+    <header class="po-top">
+      <div class="po-wrap po-top-inner">
+        <div class="po-logo">
+          <img
+            v-if="restaurantLogo && !logoError"
+            :src="restaurantLogo"
+            alt=""
+            @error="logoError = true"
+          />
+          <span v-else aria-hidden="true">{{ initialOf(restaurantName) || '🍽' }}</span>
         </div>
-
-        <div v-if="!loading && !error && items.length" class="pm-stats">
-          <div class="pm-stat">
-            <span class="pm-stat-num">{{ categories.length || 1 }}</span>
-            <span class="pm-stat-label">{{ $t('categories') || 'تصنيف' }}</span>
-          </div>
-          <div class="pm-stat-divider"></div>
-          <div class="pm-stat">
-            <span class="pm-stat-num">{{ items.length }}</span>
-            <span class="pm-stat-label">{{ $t('menuDishes') || 'صنف' }}</span>
-          </div>
+        <div class="po-top-text">
+          <h1 class="po-title">{{ restaurantName || ($t('publicMenu') || 'قائمة الطعام') }}</h1>
+          <p
+            v-if="showPublicOrdering && !loading && !error"
+            class="po-status"
+            :class="acceptingOrders ? 'po-status--open' : 'po-status--closed'"
+          >
+            <span class="po-status-dot" aria-hidden="true"></span>
+            {{ acceptingOrders
+              ? ($t('acceptingOrdersNow') || 'يستقبل الطلبات الآن')
+              : ($t('notAcceptingOrdersNow') || 'الطلبات متوقفة مؤقتاً') }}
+          </p>
+          <p v-else-if="!loading && !error && items.length" class="po-subtitle">
+            {{ $t('publicMenu') || 'قائمة الطعام' }} · {{ items.length }} {{ $t('menuDishes') || 'صنف' }}
+          </p>
         </div>
       </div>
     </header>
 
-    <!-- Loading -->
-    <div v-if="loading" class="pm-state">
-      <div class="pm-spinner"></div>
-      <p>{{ $t('loadingMenu') || 'جاري تحميل القائمة...' }}</p>
+    <!-- Loading skeleton -->
+    <div v-if="loading" class="po-wrap po-skeleton" aria-busy="true">
+      <div class="po-sk-bar"></div>
+      <div class="po-sk-chips">
+        <span v-for="n in 4" :key="'c' + n" class="po-sk-chip"></span>
+      </div>
+      <div class="po-list">
+        <div v-for="n in 6" :key="'i' + n" class="po-sk-item">
+          <div class="po-sk-lines">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="po-sk-img"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Error -->
-    <div v-else-if="error" class="pm-state pm-state--error">
-      <b-icon icon="exclamation-triangle-fill"></b-icon>
-      <p>{{ error }}</p>
+    <div v-else-if="error" class="po-wrap po-state">
+      <div class="po-state-icon"><b-icon icon="wifi-off"></b-icon></div>
+      <p class="po-state-text">{{ error }}</p>
+      <button type="button" class="po-btn po-btn--ghost" @click="loadMenu">
+        <b-icon icon="arrow-clockwise"></b-icon>
+        {{ $t('retry') || 'إعادة المحاولة' }}
+      </button>
     </div>
 
-    <!-- Menu body -->
     <template v-else>
-      <!-- Toolbar -->
-      <div class="pm-toolbar" ref="toolbar">
-        <div class="pm-toolbar-inner">
-          <div class="pm-search">
-            <b-icon icon="search" class="pm-search-icon"></b-icon>
-            <input
-              v-model="searchQuery"
-              type="search"
-              class="pm-search-input"
-              :placeholder="$t('searchMenu') || 'ابحث عن صنف...'"
-              autocomplete="off"
-            />
-            <button
-              v-if="searchQuery"
-              type="button"
-              class="pm-search-clear"
-              @click="searchQuery = ''"
-              aria-label="clear"
-            >
-              <b-icon icon="x-lg"></b-icon>
-            </button>
+      <!-- Sticky search + categories -->
+      <div ref="sticky" class="po-sticky">
+        <div class="po-wrap">
+          <div v-if="showPublicOrdering && !acceptingOrders" class="po-closed" role="status">
+            <b-icon icon="clock-history" aria-hidden="true"></b-icon>
+            <span>{{ orderingUnavailableMessage || $t('restaurantOfflineForOrders') }}</span>
           </div>
 
-          <div v-if="categories.length" class="pm-cats">
+          <label class="po-search">
+            <b-icon icon="search" class="po-search-icon" aria-hidden="true"></b-icon>
+            <input
+              v-model="search"
+              type="search"
+              inputmode="search"
+              enterkeyhint="search"
+              :placeholder="$t('searchItems') || 'ابحث عن صنف...'"
+              :aria-label="$t('searchItems') || 'ابحث عن صنف...'"
+            />
             <button
+              v-if="search"
               type="button"
-              class="pm-cat"
-              :class="{ 'pm-cat--active': selectedCategory === null }"
-              @click="selectCategory(null)"
+              class="po-search-clear"
+              :aria-label="$t('clearSearch') || 'مسح البحث'"
+              @click="search = ''"
             >
-              {{ $t('all') || 'الكل' }}
-              <span class="pm-cat-count">{{ items.length }}</span>
+              <b-icon icon="x-circle-fill"></b-icon>
             </button>
+          </label>
+
+          <nav
+            v-if="menuSections.length > 1"
+            ref="cats"
+            class="po-cats"
+            :aria-label="$t('menuCategories') || 'أقسام القائمة'"
+          >
             <button
-              v-for="cat in sortedCategories"
-              :key="cat"
+              v-for="(section, i) in menuSections"
+              :key="section.key"
+              :ref="'chip-' + i"
               type="button"
-              class="pm-cat"
-              :class="{ 'pm-cat--active': selectedCategory === cat }"
-              @click="selectCategory(cat)"
+              class="po-chip"
+              :class="{ 'po-chip--active': activeIndex === i }"
+              :aria-current="activeIndex === i ? 'true' : null"
+              @click="scrollToSection(i)"
             >
-              {{ cat }}
-              <span class="pm-cat-count">{{ categoryCounts[cat] || 0 }}</span>
+              {{ section.title }}
+              <span class="po-chip-count">{{ section.items.length }}</span>
             </button>
-          </div>
+          </nav>
         </div>
       </div>
 
-      <main class="pm-main">
-        <!-- Grouped sections -->
+      <main class="po-wrap po-layout po-layout--menu">
         <section
-          v-for="section in menuSections"
-          :key="section.name"
-          :id="'cat-' + sectionSlug(section.name)"
-          class="pm-section"
+          v-for="(section, i) in menuSections"
+          :key="section.key"
+          :ref="'sec-' + i"
+          class="po-section"
         >
-          <div class="pm-section-head">
-            <h2 class="pm-section-title">{{ section.name }}</h2>
-            <span class="pm-section-line"></span>
-            <span class="pm-section-count">{{ section.items.length }}</span>
-          </div>
+          <header class="po-section-head">
+            <p v-if="section.parent" class="po-section-parent">{{ section.parent }}</p>
+            <h2 class="po-section-title">{{ section.title }}</h2>
+          </header>
 
-          <div class="pm-items">
-            <article
+          <div class="po-list">
+            <button
               v-for="item in section.items"
               :key="item.id"
-              class="pm-item"
-              tabindex="0"
+              type="button"
+              class="po-item po-item--link"
               @click="openItem(item)"
-              @keyup.enter="openItem(item)"
             >
-              <div class="pm-item-media">
-                <img
-                  :src="productImageSrc(item.image, item.imageError)"
-                  :alt="item.name"
-                  class="pm-item-img"
-                  :class="{
-                    'pm-item-img--brand-fallback': isProductImageFallback(
-                      item.image,
-                      item.imageError
-                    ),
-                  }"
-                  loading="lazy"
-                  @error="onProductImageError(item)"
-                />
-                <span v-if="discountPercent(item)" class="pm-badge">
-                  -{{ discountPercent(item) }}%
-                </span>
-              </div>
-
-              <div class="pm-item-body">
-                <h3 class="pm-item-name">{{ item.name }}</h3>
-                <p v-if="item.description" class="pm-item-desc">{{ item.description }}</p>
-                <div class="pm-item-foot">
-                  <span v-if="item.code" class="pm-item-code">#{{ item.code }}</span>
-                  <div class="pm-item-price-block">
-                    <span v-if="item.discountPrice" class="pm-price-old">
-                      {{ formatPrice(item.sellingPrice) }}
-                    </span>
-                    <span class="pm-price">
-                      {{ formatPrice(item.discountPrice || item.sellingPrice) }}
-                      <small>د.ع</small>
-                    </span>
-                  </div>
+              <div class="po-item-text">
+                <h3 class="po-item-name">{{ item.name }}</h3>
+                <p v-if="item.description" class="po-item-desc">{{ item.description }}</p>
+                <div class="po-item-price">
+                  <span class="po-price">
+                    {{ formatPrice(unitPrice(item)) }} <small>{{ currency }}</small>
+                  </span>
+                  <span v-if="discountPercent(item)" class="po-price-old">
+                    {{ formatPrice(item.sellingPrice) }}
+                  </span>
                 </div>
               </div>
-            </article>
+
+              <div class="po-item-media">
+                <img
+                  v-if="hasImage(item)"
+                  :src="item.image"
+                  :alt="item.name"
+                  loading="lazy"
+                  decoding="async"
+                  @error="onImageError(item)"
+                />
+                <div v-else class="po-item-ph" :style="placeholderStyle(item)" aria-hidden="true">
+                  {{ initialOf(item.name) }}
+                </div>
+                <span v-if="discountPercent(item)" class="po-badge">-{{ discountPercent(item) }}%</span>
+              </div>
+            </button>
           </div>
         </section>
 
-        <!-- Empty -->
-        <div v-if="menuSections.length === 0" class="pm-empty">
-          <b-icon icon="inbox"></b-icon>
-          <p>{{ searchQuery ? ($t('noSearchResults') || 'لا توجد نتائج') : ($t('noItemsInCategory') || 'لا توجد عناصر') }}</p>
+        <div v-if="menuSections.length === 0" class="po-state po-state--inline">
+          <div class="po-state-icon"><b-icon :icon="search ? 'search' : 'inbox'"></b-icon></div>
+          <p class="po-state-text">
+            {{ search
+              ? ($t('noSearchResults') || 'لا توجد نتائج للبحث')
+              : ($t('noItemsInCategory') || 'لا توجد عناصر') }}
+          </p>
+          <button v-if="search" type="button" class="po-btn po-btn--ghost" @click="search = ''">
+            {{ $t('clearSearch') || 'مسح البحث' }}
+          </button>
         </div>
       </main>
 
-      <!-- Floating actions (hidden when public ordering is disabled) -->
+      <!-- Order / track actions (only when public ordering is enabled for the menu) -->
       <div v-if="showPublicOrdering" class="pm-actions">
-        <router-link :to="orderLink" class="pm-btn pm-btn--primary">
+        <router-link :to="orderLink" class="po-btn po-btn--primary pm-actions-main">
           <b-icon icon="bag-check-fill"></b-icon>
           {{ $t('orderNow') || 'اطلب الآن' }}
         </router-link>
-        <router-link :to="trackLink" class="pm-btn pm-btn--ghost">
+        <router-link
+          :to="trackLink"
+          class="po-btn po-btn--ghost pm-actions-track"
+          :aria-label="$t('trackOrder') || 'تتبع الطلب'"
+        >
           <b-icon icon="geo-alt"></b-icon>
-          <span class="pm-btn-label">{{ $t('trackOrder') || 'تتبع الطلب' }}</span>
+          <span class="pm-actions-track-label">{{ $t('trackOrder') || 'تتبع الطلب' }}</span>
         </router-link>
       </div>
     </template>
 
-    <!-- Item modal -->
-    <transition name="pm-fade">
-      <div v-if="selectedItem" class="pm-modal-backdrop" @click.self="selectedItem = null">
-        <div class="pm-modal" role="dialog">
-          <button type="button" class="pm-modal-close" @click="selectedItem = null">
+    <!-- Item details: bottom sheet on phones, centred dialog on larger screens -->
+    <transition name="po-fade">
+      <div v-if="selectedItem" class="pm-detail-backdrop" @click.self="selectedItem = null">
+        <div
+          class="pm-detail"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="selectedItem.name"
+        >
+          <button
+            ref="detailClose"
+            type="button"
+            class="po-icon-btn pm-detail-close"
+            :aria-label="$t('close') || 'إغلاق'"
+            @click="selectedItem = null"
+          >
             <b-icon icon="x-lg"></b-icon>
           </button>
 
-          <div class="pm-modal-media">
+          <div class="pm-detail-media">
             <img
-              :src="productImageSrc(selectedItem.image, selectedItem.imageError)"
+              v-if="hasImage(selectedItem)"
+              :src="selectedItem.image"
               :alt="selectedItem.name"
-              class="pm-modal-img"
-              :class="{
-                'pm-modal-img--brand-fallback': isProductImageFallback(
-                  selectedItem.image,
-                  selectedItem.imageError
-                ),
-              }"
-              @error="onProductImageError(selectedItem)"
+              @error="onImageError(selectedItem)"
             />
-            <span v-if="discountPercent(selectedItem)" class="pm-badge pm-badge--lg">
+            <div v-else class="po-item-ph pm-detail-ph" :style="placeholderStyle(selectedItem)" aria-hidden="true">
+              {{ initialOf(selectedItem.name) }}
+            </div>
+            <span v-if="discountPercent(selectedItem)" class="po-badge pm-detail-badge">
               -{{ discountPercent(selectedItem) }}%
             </span>
           </div>
 
-          <div class="pm-modal-body">
-            <span v-if="selectedItem.tags" class="pm-modal-tag">{{ selectedItem.tags }}</span>
-            <h2 class="pm-modal-title">{{ selectedItem.name }}</h2>
-            <p v-if="selectedItem.description" class="pm-modal-desc">{{ selectedItem.description }}</p>
-            <div class="pm-modal-price">
-              <span v-if="selectedItem.discountPrice" class="pm-price-old">
-                {{ formatPrice(selectedItem.sellingPrice) }} د.ع
+          <div class="pm-detail-body">
+            <p v-if="selectedItem.tags" class="po-section-parent">{{ categoryLabel(selectedItem.tags) }}</p>
+            <h2 class="pm-detail-title">{{ selectedItem.name }}</h2>
+            <p v-if="selectedItem.description" class="pm-detail-desc">{{ selectedItem.description }}</p>
+            <div class="pm-detail-price">
+              <span class="po-price">
+                {{ formatPrice(unitPrice(selectedItem)) }} <small>{{ currency }}</small>
               </span>
-              <span class="pm-price pm-price--lg">
-                {{ formatPrice(selectedItem.discountPrice || selectedItem.sellingPrice) }}
-                <small>د.ع</small>
+              <span v-if="discountPercent(selectedItem)" class="po-price-old">
+                {{ formatPrice(selectedItem.sellingPrice) }} {{ currency }}
               </span>
             </div>
             <router-link
-              v-if="showPublicOrdering"
+              v-if="showPublicOrdering && acceptingOrders"
               :to="orderLink"
-              class="pm-btn pm-btn--primary pm-btn--block"
-              @click.native="selectedItem = null"
+              class="po-btn po-btn--primary po-btn--block"
             >
-              <b-icon icon="plus-circle"></b-icon>
-              {{ $t('addToOrder') || 'أضف للطلب' }}
+              <b-icon icon="bag-plus"></b-icon>
+              {{ $t('orderNow') || 'اطلب الآن' }}
             </router-link>
           </div>
         </div>
       </div>
     </transition>
 
-    <footer class="pm-footer">
-      <p>{{ restaurantName }}</p>
-      <span class="pm-footer-brand">Lite Casher</span>
+    <footer class="po-footer" :class="{ 'po-footer--fab': showPublicOrdering }">
+      <span>{{ restaurantName }}</span>
+      <span class="po-footer-brand">Lite Casher</span>
     </footer>
   </div>
 </template>
 
 <script>
-import { HTTP } from '../http/api.js';
+import publicMenuMixin from '@/mixins/publicMenuMixin.js';
 import {
-  productImageSrc,
-  isProductImageFallback,
-  onProductImageError,
-  BRAND_LOGO,
-} from '@/utils/productImage.js';
-
-const UNCategorized = 'أخرى';
+  hasItemImage,
+  initialOf,
+  placeholderStyle,
+  unitPrice,
+  discountPercent,
+  formatPrice,
+} from '@/utils/publicMenu.js';
 
 export default {
   name: 'PublicMenuView',
+  mixins: [publicMenuMixin],
   data() {
     return {
-      BRAND_LOGO,
-      loading: true,
-      error: null,
-      items: [],
-      categories: [],
-      selectedCategory: null,
-      searchQuery: '',
-      restaurantName: '',
-      restaurantLogo: null,
-      logoError: false,
-      commercialUserId: null,
       selectedItem: null,
+      currency: 'د.ع',
     };
   },
   computed: {
-    categoryCounts() {
-      const counts = {};
-      this.items.forEach((item) => {
-        const cat = item.tags || UNCategorized;
-        counts[cat] = (counts[cat] || 0) + 1;
-      });
-      return counts;
-    },
-    filteredItems() {
-      let list = this.items;
-      if (this.selectedCategory) {
-        list = list.filter((item) => (item.tags || UNCategorized) === this.selectedCategory);
-      }
-      const q = this.searchQuery.trim().toLowerCase();
-      if (!q) return list;
-      return list.filter(
-        (item) =>
-          (item.name && item.name.toLowerCase().includes(q)) ||
-          (item.description && item.description.toLowerCase().includes(q)) ||
-          (item.tags && item.tags.toLowerCase().includes(q)) ||
-          (item.code && String(item.code).toLowerCase().includes(q))
-      );
-    },
-    menuSections() {
-      const items = this.filteredItems;
-      if (!items.length) return [];
-
-      if (this.selectedCategory || this.searchQuery.trim()) {
-        const name = this.selectedCategory || (this.$t('searchResults') || 'نتائج البحث');
-        return [{ name, items }];
-      }
-
-      const groups = {};
-      items.forEach((item) => {
-        const cat = item.tags || UNCategorized;
-        if (!groups[cat]) groups[cat] = [];
-        groups[cat].push(item);
-      });
-
-      return Object.keys(groups)
-        .sort((a, b) => a.localeCompare(b, 'ar'))
-        .map((name) => ({ name, items: groups[name] }));
-    },
-    sortedCategories() {
-      return [...this.categories].sort((a, b) => a.localeCompare(b, 'ar'));
-    },
     orderLink() {
       return `/order/${this.commercialUserId}`;
     },
     trackLink() {
       return `/order-status/${this.commercialUserId}`;
     },
-    /** Set VUE_APP_PUBLIC_MENU_ORDER_ENABLED=true to show order buttons again. */
+    /** Set VUE_APP_PUBLIC_MENU_ORDER_ENABLED=true to show the order buttons on the menu. */
     showPublicOrdering() {
       const flag = process.env.VUE_APP_PUBLIC_MENU_ORDER_ENABLED;
       return flag === 'true' || flag === '1';
     },
   },
+  watch: {
+    selectedItem(item) {
+      document.documentElement.classList.toggle('po-scroll-lock', !!item);
+      if (item) this.$nextTick(() => this.$refs.detailClose && this.$refs.detailClose.focus());
+    },
+  },
   mounted() {
-    this.commercialUserId = this.$route.params.commercialUserId || this.$route.query.commercialUserId;
-
-    if (!this.commercialUserId) {
-      this.error = this.$t('restaurantNotFound') || 'معرف المطعم غير موجود';
-      this.loading = false;
-      return;
-    }
-
-    this.loadMenu();
-    this.loadCategories();
-    document.documentElement.classList.add('public-menu-page');
+    this.onKeydown = (e) => {
+      if (e.key === 'Escape' && this.selectedItem) this.selectedItem = null;
+    };
+    window.addEventListener('keydown', this.onKeydown);
   },
   beforeDestroy() {
-    document.documentElement.classList.remove('public-menu-page');
+    document.documentElement.classList.remove('po-scroll-lock');
+    if (this.onKeydown) window.removeEventListener('keydown', this.onKeydown);
   },
   methods: {
-    productImageSrc,
-    isProductImageFallback,
-    onProductImageError,
-    async loadMenu() {
-      try {
-        this.loading = true;
-        this.error = null;
-
-        const response = await HTTP.get(`PublicMenu/${this.commercialUserId}`);
-
-        if (response.data && response.data.data) {
-          const menuData = response.data.data;
-          this.restaurantName = menuData.restaurantName || '';
-          this.restaurantLogo = menuData.logo || null;
-          this.items = (menuData.items || []).map((item) => ({
-            ...item,
-            imageError: false,
-          }));
-
-          if (!this.categories.length) {
-            const fromItems = [...new Set(this.items.map((i) => i.tags).filter(Boolean))];
-            this.categories = fromItems;
-          }
-        } else {
-          this.error = this.$t('errorFetchingMenuItems') || 'فشل تحميل القائمة';
-        }
-      } catch (err) {
-        console.error('Error loading menu:', err);
-        this.error =
-          err.response?.data?.message ||
-          this.$t('errorFetchingMenuItems') ||
-          'حدث خطأ أثناء تحميل القائمة';
-      } finally {
-        this.loading = false;
-      }
+    hasImage: hasItemImage,
+    initialOf,
+    placeholderStyle(item) {
+      return placeholderStyle(item.name);
     },
-    async loadCategories() {
-      if (!this.commercialUserId) return;
-
-      try {
-        const response = await HTTP.get(`PublicMenu/${this.commercialUserId}/categories`);
-        if (response.data && response.data.data && response.data.data.length) {
-          this.categories = response.data.data;
-        }
-      } catch (err) {
-        console.error('Error loading categories:', err);
-      }
-    },
-    selectCategory(cat) {
-      this.selectedCategory = cat;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-    sectionSlug(name) {
-      return String(name).replace(/\s+/g, '-');
+    unitPrice,
+    discountPercent,
+    formatPrice,
+    onImageError(item) {
+      this.$set(item, 'imageError', true);
     },
     openItem(item) {
       this.selectedItem = item;
     },
-    discountPercent(item) {
-      if (!item?.discountPrice || !item.sellingPrice || item.discountPrice >= item.sellingPrice) {
-        return 0;
-      }
-      return Math.round(((item.sellingPrice - item.discountPrice) / item.sellingPrice) * 100);
+    categoryLabel(tags) {
+      return String(tags || '').split('›').map((p) => p.trim()).filter(Boolean).join(' · ');
     },
-    formatPrice(price) {
-      return new Intl.NumberFormat('ar-IQ').format(price);
+    /** publicMenuMixin hook: keep an open item in step with a background refresh. */
+    onMenuRefreshed() {
+      if (!this.selectedItem) return;
+      this.selectedItem = this.items.find((i) => i.id === this.selectedItem.id) || null;
     },
   },
 };
 </script>
 
+<style scoped src="../assets/css/public-shop.css"></style>
+<style src="../assets/css/public-shop-global.css"></style>
+
 <style scoped>
-.pm {
-  --pm-bg: #f7f3ee;
-  --pm-surface: #ffffff;
-  --pm-accent: var(--primary-color, #002536);
-  --pm-accent-dark: var(--primary-dark, #001820);
-  --pm-accent-soft: color-mix(in srgb, var(--primary-color, #002536) 12%, transparent);
-  --pm-text: #1c1917;
-  --pm-muted: #78716c;
-  --pm-border: #e7e0d8;
-  --pm-shadow: 0 4px 24px rgba(28, 25, 23, 0.08);
-  --pm-radius: 16px;
-  --pm-content-max: 920px;
-
-  min-height: 100vh;
-  background: var(--pm-bg);
-  color: var(--pm-text);
-  font-family: 'Cairo', sans-serif;
-  padding-bottom: 5.5rem;
-}
-
-.pm--no-order {
-  padding-bottom: 1.5rem;
-}
-
-/* Hero */
-.pm-hero {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(145deg, #2c2419 0%, #1a1612 55%, #0f0d0b 100%);
-  color: #fff;
-}
-
-.pm-hero-bg {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 80% 60% at 80% 20%, rgba(184, 134, 74, 0.25), transparent),
-    radial-gradient(ellipse 60% 50% at 10% 80%, rgba(184, 134, 74, 0.12), transparent);
-  pointer-events: none;
-}
-
-.pm-hero-inner {
-  position: relative;
-  max-width: var(--pm-content-max);
-  margin: 0 auto;
-  padding: 2.5rem 1.25rem 2rem;
-}
-
-.pm-brand {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.pm-logo-wrap {
-  flex-shrink: 0;
-}
-
-.pm-logo {
-  width: 88px;
-  height: 88px;
-  object-fit: contain;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.95);
-  padding: 0.5rem;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-}
-
-.pm-logo-fallback {
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  background: var(--pm-accent-soft);
-  border: 2px solid rgba(184, 134, 74, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2rem;
-  color: var(--pm-accent);
-}
-
-.pm-eyebrow {
-  margin: 0 0 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.pm-title {
-  margin: 0 0 0.35rem;
-  font-size: clamp(1.5rem, 4vw, 2.125rem);
-  font-weight: 800;
-  line-height: 1.25;
-  color: #fff8f0;
-  background: none;
-  -webkit-text-fill-color: #fff8f0;
-}
-
-.pm-tagline {
-  margin: 0;
-  font-size: 0.9375rem;
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.pm-stats {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  margin-top: 1.75rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.pm-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.pm-stat-num {
-  font-size: 1.375rem;
-  font-weight: 800;
-  color: var(--pm-accent);
-}
-
-.pm-stat-label {
-  font-size: 0.8125rem;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.pm-stat-divider {
-  width: 1px;
-  height: 2rem;
-  background: rgba(255, 255, 255, 0.15);
-}
-
-/* States */
-.pm-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 40vh;
-  gap: 1rem;
-  color: var(--pm-muted);
-  font-size: 1rem;
-}
-
-.pm-state--error {
-  color: #b91c1c;
-}
-
-.pm-state--error .b-icon {
-  font-size: 2.5rem;
-}
-
-.pm-spinner {
-  width: 44px;
-  height: 44px;
-  border: 3px solid var(--pm-border);
-  border-top-color: var(--pm-accent);
-  border-radius: 50%;
-  animation: pm-spin 0.8s linear infinite;
-}
-
-@keyframes pm-spin {
-  to { transform: rotate(360deg); }
-}
-
-/* Toolbar */
-.pm-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: rgba(247, 243, 238, 0.92);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--pm-border);
-  box-shadow: 0 2px 12px rgba(28, 25, 23, 0.04);
-}
-
-.pm-toolbar-inner {
-  max-width: var(--pm-content-max);
-  margin: 0 auto;
-  padding: 0.875rem 1.25rem 1rem;
-}
-
-.pm-search {
-  position: relative;
-  margin-bottom: 0.75rem;
-}
-
-.pm-search-icon {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--pm-muted);
-  pointer-events: none;
-}
-
-.pm-search-input {
-  width: 100%;
-  padding: 0.75rem 2.75rem 0.75rem 2.5rem;
-  border: 1.5px solid var(--pm-border);
-  border-radius: 999px;
-  background: var(--pm-surface);
-  font-family: inherit;
-  font-size: 0.9375rem;
-  color: var(--pm-text);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.pm-search-input:focus {
-  outline: none;
-  border-color: var(--pm-accent);
-  box-shadow: 0 0 0 3px var(--pm-accent-soft);
-}
-
-.pm-search-clear {
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  color: var(--pm-muted);
-  cursor: pointer;
-  padding: 0.25rem;
-  line-height: 1;
-}
-
-.pm-cats {
-  display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.25rem;
-  scrollbar-width: none;
-}
-
-.pm-cats::-webkit-scrollbar {
-  display: none;
-}
-
-.pm-cat {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 1rem;
-  border: 1.5px solid var(--pm-border);
-  border-radius: 999px;
-  background: var(--pm-surface);
-  font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--pm-muted);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.pm-cat:hover {
-  border-color: var(--pm-accent);
-  color: var(--pm-accent-dark);
-}
-
-.pm-cat--active {
-  background: var(--pm-accent);
-  border-color: var(--pm-accent);
-  color: #fff;
-}
-
-.pm-cat-count {
-  font-size: 0.75rem;
-  opacity: 0.75;
-  font-weight: 700;
-}
-
-/* Main */
-.pm-main {
-  max-width: var(--pm-content-max);
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem 2rem;
-}
-
-.pm-section {
-  margin-bottom: 2.5rem;
-}
-
-.pm-section-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.pm-section-title {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: var(--pm-text);
-  white-space: nowrap;
-}
-
-.pm-section-line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(to left, transparent, var(--pm-border), transparent);
-}
-
-.pm-section-count {
+.po-subtitle {
+  margin: 0.25rem 0 0;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--pm-accent);
-  background: var(--pm-accent-soft);
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
+  color: var(--po-muted);
 }
 
-/* Items */
-.pm-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
-.pm-item {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 1rem;
-  background: var(--pm-surface);
-  border: 1px solid var(--pm-border);
-  border-radius: var(--pm-radius);
-  padding: 0.875rem;
+/* Whole card is the tap target. */
+.po-item--link {
+  width: 100%;
+  text-align: start;
+  font: inherit;
+  color: inherit;
   cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.2s, border-color 0.2s;
-  box-shadow: var(--pm-shadow);
 }
 
-.pm-item:hover,
-.pm-item:focus {
-  outline: none;
-  border-color: rgba(184, 134, 74, 0.45);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 28px rgba(28, 25, 23, 0.12);
+.po-item--link:active {
+  transform: scale(0.99);
 }
 
-.pm-item-media {
-  position: relative;
-  flex-shrink: 0;
-  width: 96px;
-  height: 96px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--pm-accent-soft);
-}
-
-.pm-item-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.pm-item-img--brand-fallback {
-  object-fit: contain;
-  padding: 16%;
-  background:
-    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--primary-bright, #3db4d0) 22%, transparent), transparent 65%),
-    var(--primary-gradient-soft, linear-gradient(160deg, #002536 0%, #0a5a73 100%));
-}
-
-.pm-item-img-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--pm-accent-soft);
-  color: var(--pm-accent);
-  font-size: 1.75rem;
-}
-
-.pm-logo--brand-fallback {
-  object-fit: contain;
-  padding: 10%;
-  background: #002536;
-}
-
-.pm-badge {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  background: #dc2626;
-  color: #fff;
-  font-size: 0.6875rem;
-  font-weight: 800;
-  padding: 0.15rem 0.45rem;
-  border-radius: 6px;
-}
-
-.pm-badge--lg {
-  font-size: 0.8125rem;
-  padding: 0.25rem 0.6rem;
-}
-
-.pm-item-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.pm-item-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.pm-item-foot {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: auto;
-  padding-top: 0.65rem;
-  border-top: 1px dashed var(--pm-border);
-}
-
-.pm-item-name {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--pm-text);
-}
-
-.pm-item-price-block {
-  text-align: left;
-  flex-shrink: 0;
-}
-
-.pm-price-old {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--pm-muted);
-  text-decoration: line-through;
-  margin-bottom: 0.1rem;
-}
-
-.pm-price {
-  font-size: 1.0625rem;
-  font-weight: 800;
-  color: var(--pm-accent-dark);
-  white-space: nowrap;
-}
-
-.pm-price small {
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.pm-price--lg {
-  font-size: 1.375rem;
-}
-
-.pm-item-desc {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.55;
-  color: var(--pm-muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.pm-item-meta {
-  margin-top: auto;
-}
-
-.pm-item-code {
-  font-size: 0.6875rem;
-  color: var(--pm-muted);
-  opacity: 0.75;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-/* Empty */
-.pm-empty {
-  text-align: center;
-  padding: 3rem 1rem;
-  color: #78716c;
-}
-
-.pm-empty .b-icon {
-  font-size: 3rem;
-  color: #b8864a;
-  opacity: 0.35;
-  margin-bottom: 0.75rem;
-}
-
-.pm-empty p {
-  margin: 0;
-  color: #78716c;
-  font-weight: 600;
-  -webkit-text-fill-color: #78716c;
-}
-
-/* Floating actions */
+/* ---------- Order / track actions ---------- */
 .pm-actions {
   position: fixed;
-  bottom: 0;
-  left: 50%;
-  z-index: 60;
-  transform: translateX(-50%);
-  width: min(var(--pm-content-max), calc(100% - 1.5rem));
+  z-index: 80;
+  inset-inline: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
   display: flex;
-  gap: 0.625rem;
-  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0));
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--pm-border);
-  border-bottom: none;
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -8px 32px rgba(28, 25, 23, 0.1);
+  gap: 0.6rem;
+  max-width: 560px;
+  margin-inline: auto;
 }
 
-.pm-btn {
+.pm-actions-main {
   flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1rem;
-  border-radius: 12px;
-  font-family: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  text-decoration: none;
-  border: none;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.15s;
+  min-height: 56px;
+  border-radius: 18px;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--po-accent) 40%, transparent);
 }
 
-.pm-btn:active {
-  transform: scale(0.98);
+.pm-actions-track {
+  min-height: 56px;
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
 }
 
-.pm-btn--primary {
-  background: linear-gradient(135deg, var(--pm-accent) 0%, var(--pm-accent-dark) 100%);
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(184, 134, 74, 0.4);
-}
-
-.pm-btn--ghost {
-  background: var(--pm-bg);
-  color: var(--pm-text);
-  border: 1.5px solid var(--pm-border);
-  flex: 0 0 auto;
-  padding-inline: 1rem;
-}
-
-.pm-btn--block {
-  width: 100%;
-  margin-top: 1rem;
-}
-
-/* Modal */
-.pm-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: rgba(15, 13, 11, 0.65);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 1rem;
-}
-
-.pm-modal {
-  position: relative;
-  width: 100%;
-  max-width: 480px;
-  max-height: 90vh;
-  overflow-y: auto;
-  background: var(--pm-surface);
-  border-radius: 20px 20px 16px 16px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
-}
-
-.pm-modal-close {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  z-index: 2;
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--pm-text);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--pm-shadow);
-}
-
-.pm-modal-media {
-  position: relative;
-  height: 220px;
-  background: var(--pm-bg);
-}
-
-.pm-modal-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.pm-modal-img--brand-fallback {
-  object-fit: contain;
-  padding: 18%;
-  background:
-    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--primary-bright, #3db4d0) 22%, transparent), transparent 65%),
-    var(--primary-gradient-soft, linear-gradient(160deg, #002536 0%, #0a5a73 100%));
-}
-
-.pm-modal-img-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 4rem;
-  color: var(--pm-accent);
-  opacity: 0.4;
-}
-
-.pm-modal-body {
-  padding: 1.25rem 1.25rem 1.5rem;
-}
-
-.pm-modal-tag {
-  display: inline-block;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--pm-accent-dark);
-  background: var(--pm-accent-soft);
-  padding: 0.2rem 0.65rem;
-  border-radius: 999px;
-  margin-bottom: 0.5rem;
-}
-
-.pm-modal-title {
-  margin: 0 0 0.5rem;
-  font-size: 1.375rem;
-  font-weight: 800;
-}
-
-.pm-modal-desc {
-  margin: 0 0 1rem;
-  font-size: 0.9375rem;
-  line-height: 1.65;
-  color: var(--pm-muted);
-}
-
-.pm-modal-price {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-}
-
-.pm-fade-enter-active,
-.pm-fade-leave-active {
-  transition: opacity 0.25s;
-}
-
-.pm-fade-enter,
-.pm-fade-leave-to {
-  opacity: 0;
-}
-
-/* Footer */
-.pm-footer {
-  text-align: center;
-  padding: 2rem 1rem 1rem;
-  color: var(--pm-muted);
-  font-size: 0.8125rem;
-}
-
-.pm-footer p {
-  margin: 0 0 0.25rem;
-  font-weight: 600;
-  color: var(--pm-text);
-}
-
-.pm-footer-brand {
-  opacity: 0.5;
-  font-size: 0.75rem;
-}
-
-/* Responsive */
-@media (min-width: 640px) {
-  .pm {
-    --pm-content-max: 960px;
-  }
-
-  .pm-items {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 1rem;
-  }
-
-  .pm-item {
-    flex-direction: column;
-    padding: 0;
-    overflow: hidden;
-    height: 100%;
-  }
-
-  .pm-item-media {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    border-radius: 0;
-  }
-
-  .pm-item-body {
-    padding: 0.875rem 1rem 1rem;
-    flex: 1;
-  }
-
-  .pm-item-name {
-    font-size: 1rem;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .pm-cats {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    justify-content: flex-start;
-  }
-
-  .pm-modal-backdrop {
-    align-items: center;
-  }
-
-  .pm-modal {
-    border-radius: 20px;
-  }
-}
-
-@media (min-width: 900px) {
-  .pm {
-    --pm-content-max: 1080px;
-    background:
-      linear-gradient(
-        90deg,
-        #ebe6df 0%,
-        #ebe6df calc((100% - var(--pm-content-max)) / 2),
-        var(--pm-bg) calc((100% - var(--pm-content-max)) / 2),
-        var(--pm-bg) calc((100% + var(--pm-content-max)) / 2),
-        #ebe6df calc((100% + var(--pm-content-max)) / 2),
-        #ebe6df 100%
-      );
-  }
-
-  .pm-hero-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2rem;
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-  }
-
-  .pm-brand {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .pm-logo,
-  .pm-logo-fallback {
-    width: 100px;
-    height: 100px;
-  }
-
-  .pm-title {
-    font-size: 2.25rem;
-  }
-
-  .pm-stats {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-    flex-shrink: 0;
-    padding: 1rem 1.5rem;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .pm-stat-num {
-    font-size: 1.75rem;
-  }
-
-  .pm-items {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 1.25rem;
-  }
-
-  .pm-section-title {
-    font-size: 1.375rem;
-  }
-
-  .pm-toolbar-inner,
-  .pm-main {
-    padding-left: 2rem;
-    padding-right: 2rem;
-  }
-}
-
-@media (min-width: 1200px) {
-  .pm {
-    --pm-content-max: 1140px;
-  }
-
-  .pm-items {
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  }
-}
-
-@media (max-width: 639px) {
-  .pm-item-foot {
-    border-top: none;
-    padding-top: 0.25rem;
-    margin-top: 0.15rem;
-  }
-
-  .pm-item-name {
-    font-size: 0.9375rem;
-  }
-
-  .pm-price {
-    font-size: 0.9375rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .pm-brand {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .pm-stats {
-    justify-content: center;
-  }
-
-  .pm-item-media {
-    width: 80px;
-    height: 80px;
-  }
-
-  .pm-item-name {
-    font-size: 0.9375rem;
-  }
-
-  .pm-price {
-    font-size: 0.9375rem;
-  }
-
-  .pm-btn--ghost .pm-btn-label {
+@media (max-width: 380px) {
+  .pm-actions-track-label {
     display: none;
   }
 }
-</style>
 
-<style>
-/* Override app dark theme on public menu page */
-html.public-menu-page,
-html.public-menu-page body {
-  background: #f7f3ee !important;
-  color: #1c1917 !important;
+/* ---------- Item details ---------- */
+.pm-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(17, 24, 39, 0.5);
 }
 
-html.public-menu-page #app {
-  background: #f7f3ee;
+.pm-detail {
+  position: relative;
+  width: 100%;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--po-surface);
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -10px 40px rgba(17, 24, 39, 0.2);
+  animation: pm-sheet-in 0.32s var(--po-ease);
 }
 
-html.public-menu-page .pm-title {
-  color: #fff8f0 !important;
-  -webkit-text-fill-color: #fff8f0 !important;
-  background: none !important;
+@keyframes pm-sheet-in {
+  from { transform: translateY(40px); opacity: 0; }
 }
 
-html.public-menu-page .pm-empty p,
-html.public-menu-page .pm-tagline,
-html.public-menu-page .pm-eyebrow,
-html.public-menu-page .pm-footer,
-html.public-menu-page .pm-state {
-  -webkit-text-fill-color: unset !important;
-  background: none !important;
+@keyframes pm-pop-in {
+  from { transform: scale(0.95); opacity: 0; }
 }
 
-html.public-menu-page .pm-empty p {
-  color: #78716c !important;
+.pm-detail-close {
+  position: absolute;
+  top: 0.75rem;
+  inset-inline-end: 0.75rem;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.15);
+}
+
+.pm-detail-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 46vh;
+  width: 100%;
+  background: var(--po-bg);
+}
+
+.pm-detail-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pm-detail-ph {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  font-size: 5rem;
+}
+
+.pm-detail-badge {
+  top: 0.85rem;
+  inset-inline-start: 0.85rem;
+  font-size: 0.85rem;
+  padding: 0.2rem 0.6rem;
+}
+
+.pm-detail-body {
+  padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pm-detail-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pm-detail-desc {
+  margin: 0;
+  color: var(--po-muted);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.pm-detail-price {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.pm-detail-price .po-price {
+  font-size: 1.4rem;
+}
+
+@media (min-width: 640px) {
+  .pm-detail-backdrop {
+    align-items: center;
+    padding: 1.5rem;
+  }
+
+  .pm-detail {
+    max-width: 480px;
+    border-radius: 24px;
+    animation-name: pm-pop-in;
+  }
+
+  .pm-detail-media {
+    border-radius: 24px 24px 0 0;
+    overflow: hidden;
+  }
+}
+
+/* No cart column on the menu: use the full width on large screens. */
+@media (min-width: 1024px) {
+  .po-layout--menu {
+    display: block;
+  }
+
+  .po-layout--menu .po-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 </style>

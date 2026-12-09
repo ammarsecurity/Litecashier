@@ -30,6 +30,7 @@ public static class SectionDefinitions
         "cardPayments",
         "databaseSync",
         "deferredPayments",
+        "onlineSync",
     };
 
     private static readonly HashSet<string> AssignableSet =

@@ -1,0 +1,91 @@
+/* Page-level overrides for the public menu/order pages (html.public-shop-page). */
+html.public-shop-page,
+html.public-shop-page body,
+html.public-shop-page #app {
+  background: #f6f7f9 !important;
+  color: #111827 !important;
+}
+
+html.po-scroll-lock,
+html.po-scroll-lock body {
+  overflow: hidden !important;
+}
+
+/* The global theme paints headings with gradient text; keep this page plain. */
+html.public-shop-page .po h1,
+html.public-shop-page .po h2,
+html.public-shop-page .po h3,
+html.public-shop-page .po p {
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  background-clip: unset !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+html.public-shop-page .po h1,
+html.public-shop-page .po h2,
+html.public-shop-page .po h3 {
+  color: #111827 !important;
+}
+
+/* Toasts — match the page */
+html.public-shop-page .b-toaster {
+  padding: 1rem;
+  max-width: min(92vw, 380px);
+}
+
+html.public-shop-page .b-toast {
+  --po-toast-accent: var(--primary-color);
+  overflow: hidden;
+  border-radius: 16px !important;
+  border: 1px solid #e5e7eb !important;
+  border-inline-start: 4px solid var(--po-toast-accent) !important;
+  background: #ffffff !important;
+  box-shadow: 0 8px 30px rgba(17, 24, 39, 0.1) !important;
+  font-family: 'Cairo', sans-serif;
+  color: #111827 !important;
+  min-width: min(92vw, 320px);
+  max-width: 380px;
+}
+
+html.public-shop-page .b-toast-solid.b-toast-danger {
+  --po-toast-accent: #dc2626;
+}
+
+html.public-shop-page .b-toast-solid.b-toast-warning {
+  --po-toast-accent: #f59e0b;
+}
+
+html.public-shop-page .b-toast-solid.b-toast-danger,
+html.public-shop-page .b-toast-solid.b-toast-success,
+html.public-shop-page .b-toast-solid.b-toast-warning,
+html.public-shop-page .b-toast-solid.b-toast-info,
+html.public-shop-page .b-toast-solid.b-toast-default {
+  background: #ffffff !important;
+  color: #111827 !important;
+}
+
+html.public-shop-page .b-toast .toast-header {
+  background: transparent !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  color: #111827 !important;
+  font-weight: 700;
+  padding: 0.75rem 1rem 0.5rem !important;
+}
+
+html.public-shop-page .b-toast .toast-header strong {
+  color: #111827 !important;
+}
+
+html.public-shop-page .b-toast .toast-header .close {
+  color: #6b7280 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+html.public-shop-page .b-toast .toast-body {
+  padding: 0.5rem 1rem 0.85rem !important;
+  color: #4b5563 !important;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
