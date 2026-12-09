@@ -1,257 +1,235 @@
 <template>
-  <div class="os">
-    <!-- Hero -->
-    <header class="os-hero">
-      <div class="os-hero-bg"></div>
-      <div class="os-hero-inner">
-        <div class="os-brand">
-          <div class="os-logo-wrap">
-            <img
-              v-if="restaurantLogo && !logoError"
-              :src="restaurantLogo"
-              alt=""
-              class="os-logo"
-              @error="logoError = true"
-            />
-            <div v-else class="os-logo-fallback">
-              <b-icon icon="shop"></b-icon>
-            </div>
-          </div>
-          <div class="os-brand-text">
-            <p class="os-eyebrow">{{ $t('orderStatusTitle') || 'تتبع الطلب' }}</p>
-            <h1 class="os-title">{{ restaurantName || ($t('orderStatus') || 'حالة الطلب') }}</h1>
-            <p class="os-tagline">{{ $t('trackOrderHint') || 'أدخل كود الطلب لمعرفة حالة تحضيره' }}</p>
-          </div>
+  <div class="po os">
+    <!-- Header (same as the order/menu pages) -->
+    <header class="po-top">
+      <div class="po-wrap os-wrap po-top-inner">
+        <div class="po-logo">
+          <img
+            v-if="restaurantLogo && !logoError"
+            :src="restaurantLogo"
+            alt=""
+            @error="logoError = true"
+          />
+          <span v-else aria-hidden="true">{{ initialOf(restaurantName) || '🍽' }}</span>
         </div>
+        <div class="po-top-text">
+          <h1 class="po-title">{{ restaurantName || ($t('orderStatus') || 'حالة الطلب') }}</h1>
+          <p class="os-sub">
+            <b-icon icon="geo-alt" aria-hidden="true"></b-icon>
+            {{ $t('trackOrder') || 'تتبع الطلب' }}
+          </p>
+        </div>
+        <router-link :to="newOrderLink" class="os-top-link" :aria-label="$t('orderNow') || 'اطلب الآن'">
+          <b-icon icon="bag-plus" aria-hidden="true"></b-icon>
+          <span class="os-top-link-text">{{ $t('orderNow') || 'اطلب الآن' }}</span>
+        </router-link>
       </div>
     </header>
 
-    <main class="os-main">
-      <!-- Search -->
-      <section v-if="!order" class="os-search-card">
-        <div class="os-search-head">
-          <b-icon icon="search" class="os-search-head-icon"></b-icon>
-          <div>
-            <h2 class="os-search-title">{{ $t('searchOrder') || 'بحث عن الطلب' }}</h2>
-            <p class="os-search-sub">{{ $t('enterOrderCodeToCheck') || 'أدخل كود الطلب للتحقق من حالته' }}</p>
+    <main class="po-wrap os-wrap os-main">
+      <!-- ========== Search ========== -->
+      <template v-if="!order">
+        <section class="os-card os-search">
+          <div class="os-search-icon" aria-hidden="true">
+            <b-icon icon="receipt-cutoff"></b-icon>
           </div>
-        </div>
+          <h2 class="os-h2">{{ $t('searchOrder') || 'بحث عن الطلب' }}</h2>
+          <p class="po-muted">{{ $t('enterOrderCodeToCheck') || 'أدخل كود الطلب للتحقق من حالته' }}</p>
 
-        <div class="os-search-form">
-          <div class="os-input-wrap">
-            <b-icon icon="hash" class="os-input-icon"></b-icon>
+          <form class="os-search-form" @submit.prevent="searchOrder">
+            <label class="os-sr" for="os-code">{{ $t('enterOrderCode') || 'أدخل كود الطلب' }}</label>
             <input
+              id="os-code"
               v-model="orderCodeInput"
               type="text"
               inputmode="numeric"
-              class="os-input"
+              autocomplete="off"
+              dir="ltr"
+              class="po-input os-code-input"
+              :class="{ 'po-input--error': error }"
               :placeholder="$t('enterOrderCode') || 'أدخل كود الطلب'"
-              @keyup.enter="searchOrder"
               autofocus
             />
-          </div>
-          <button
-            type="button"
-            class="os-btn os-btn--primary"
-            @click="searchOrder"
-            :disabled="loading || !orderCodeInput.trim()"
-          >
-            <b-spinner small v-if="loading"></b-spinner>
-            <template v-else>
-              <b-icon icon="arrow-left-circle-fill"></b-icon>
-              {{ $t('searchOrder') || 'بحث' }}
-            </template>
-          </button>
-        </div>
-
-        <!-- Loading -->
-        <div v-if="loading" class="os-inline-state">
-          <div class="os-spinner"></div>
-          <span>{{ $t('loading') || 'جاري التحميل...' }}</span>
-        </div>
-
-        <!-- Error -->
-        <div v-else-if="error" class="os-alert os-alert--error">
-          <b-icon icon="exclamation-triangle-fill"></b-icon>
-          <div>
-            <p>{{ error }}</p>
-            <button type="button" class="os-link-btn" @click="searchOrder">
-              {{ $t('tryAgain') || 'حاول مرة أخرى' }}
+            <button
+              type="submit"
+              class="po-btn po-btn--primary po-btn--block"
+              :disabled="loading || !orderCodeInput.trim()"
+            >
+              <b-spinner v-if="loading" small></b-spinner>
+              <template v-else>
+                <b-icon icon="search" aria-hidden="true"></b-icon>
+                {{ $t('trackOrder') || 'تتبع الطلب' }}
+              </template>
             </button>
-          </div>
-        </div>
+          </form>
 
-        <!-- Empty hint -->
-        <div v-else class="os-hint">
-          <b-icon icon="receipt"></b-icon>
-          <span>{{ $t('orderCodeOnReceipt') || 'ستجد كود الطلب على الفاتورة' }}</span>
-        </div>
+          <div v-if="error && !loading" class="os-alert" role="alert">
+            <b-icon icon="exclamation-circle-fill" aria-hidden="true"></b-icon>
+            <span>{{ error }}</span>
+          </div>
+          <p v-else class="os-hint">
+            <b-icon icon="info-circle" aria-hidden="true"></b-icon>
+            {{ $t('orderCodeOnReceipt') || 'ستجد كود الطلب على الفاتورة' }}
+          </p>
+        </section>
 
         <!-- Orders placed from this device -->
-        <div v-if="myOrders.length" class="os-my">
-          <div class="os-my-head">
-            <h3 class="os-my-title">{{ $t('myOrders') || 'طلباتي' }}</h3>
-            <span class="os-my-sub">{{ $t('myOrdersHint') || 'الطلبات التي أرسلتها من هذا الجهاز' }}</span>
+        <section v-if="myOrders.length" class="os-my">
+          <div class="os-section-head">
+            <h3 class="os-h3">{{ $t('myOrders') || 'طلباتي' }}</h3>
+            <span class="os-section-sub">{{ $t('myOrdersHint') || 'الطلبات التي أرسلتها من هذا الجهاز' }}</span>
           </div>
           <button
             v-for="o in myOrders"
             :key="o.code"
             type="button"
-            class="os-my-order"
+            class="po-track os-my-order"
+            :class="'po-track--' + String(o.status || 'Pending').toLowerCase()"
             @click="openMyOrder(o.code)"
           >
-            <span class="os-my-main">
-              <bdi class="os-my-code" dir="ltr">#{{ o.code }}</bdi>
-              <span class="os-my-date">{{ formatMyOrderDate(o.at) }}</span>
+            <span class="po-track-icon" aria-hidden="true">
+              <b-icon :icon="myOrderIcon(o.status)"></b-icon>
             </span>
-            <span class="os-my-status" :class="'os-my-status--' + String(o.status || 'Pending').toLowerCase()">
-              {{ orderStatusLabel(o.status) }}
+            <span class="po-track-text">
+              <strong><bdi dir="ltr">#{{ o.code }}</bdi></strong>
+              <span>{{ orderStatusLabel(o.status) }}</span>
             </span>
+            <span class="os-my-date">{{ formatMyOrderDate(o.at) }}</span>
+            <b-icon icon="chevron-left" class="os-chev" aria-hidden="true"></b-icon>
           </button>
-        </div>
-      </section>
+        </section>
+      </template>
 
-      <!-- Order result -->
-      <section v-else class="os-result">
-        <!-- Status hero -->
-        <div class="os-status-hero" :class="statusHeroClass">
-          <div class="os-status-icon-wrap">
+      <!-- ========== Result ========== -->
+      <template v-else>
+        <!-- Status -->
+        <section class="os-card os-status" :class="statusHeroClass" aria-live="polite">
+          <div class="os-status-icon" aria-hidden="true">
             <b-icon :icon="statusIcon"></b-icon>
           </div>
-          <p class="os-status-label">{{ $t('currentStatus') || 'الحالة الحالية' }}</p>
-          <h2 class="os-status-text">{{ statusText }}</h2>
-          <p v-if="statusHint" class="os-status-hint">{{ statusHint }}</p>
-        </div>
-
-        <!-- Progress timeline -->
-        <div class="os-timeline" v-if="!isCancelled">
-          <div
-            v-for="(step, idx) in statusSteps"
-            :key="step.key"
-            class="os-step"
-            :class="{
-              'os-step--done': step.done,
-              'os-step--active': step.active,
-            }"
-          >
-            <div class="os-step-dot">
-              <b-icon v-if="step.done" icon="check-lg"></b-icon>
-              <span v-else>{{ idx + 1 }}</span>
-            </div>
-            <span class="os-step-label">{{ step.label }}</span>
+          <div class="os-status-body">
+            <p class="os-status-label">{{ $t('currentStatus') || 'الحالة الحالية' }}</p>
+            <h2 class="os-status-text">{{ statusText }}</h2>
+            <p v-if="statusHint" class="os-status-hint">{{ statusHint }}</p>
           </div>
-          <div class="os-timeline-track" :style="{ '--progress': timelineProgress }"></div>
-        </div>
 
-        <!-- Order card -->
-        <div class="os-order-card">
+          <ol v-if="!isCancelled" class="os-steps" :style="{ '--os-p': timelineProgress }">
+            <li
+              v-for="(step, idx) in statusSteps"
+              :key="step.key"
+              class="os-step"
+              :class="{ 'os-step--done': step.done, 'os-step--active': step.active }"
+            >
+              <span class="os-step-dot">
+                <b-icon v-if="step.done" icon="check-lg" aria-hidden="true"></b-icon>
+                <span v-else>{{ idx + 1 }}</span>
+              </span>
+              <span class="os-step-label">{{ step.label }}</span>
+            </li>
+          </ol>
+
+          <p v-if="isLive" class="os-live">
+            <span class="os-live-dot" aria-hidden="true"></span>
+            {{ $t('liveUpdates') || 'يتحدث تلقائياً' }}
+          </p>
+        </section>
+
+        <!-- Order details -->
+        <section class="os-card os-order">
           <div class="os-order-top">
-            <div>
-              <span class="os-order-label">{{ $t('orderNumber') || 'رقم الطلب' }}</span>
-              <div class="os-order-code">{{ order.orderCode }}</div>
-              <div v-if="order.dailySequenceNumber" class="os-daily-num">
-                #{{ order.dailySequenceNumber }}
-              </div>
+            <div class="os-order-id">
+              <span class="os-label">{{ $t('orderNumber') || 'رقم الطلب' }}</span>
+              <bdi class="os-order-code" dir="ltr">#{{ order.orderCode }}</bdi>
             </div>
-            <div class="os-order-time">
-              <b-icon icon="clock"></b-icon>
-              <span>{{ formattedTime }}</span>
+            <div v-if="order.dailySequenceNumber" class="os-daily">
+              <span class="os-label">{{ $t('yourOrder') || 'طلبك' }}</span>
+              <strong>{{ order.dailySequenceNumber }}</strong>
             </div>
           </div>
 
-          <div class="os-chips">
-            <span v-if="order.orderType" class="os-chip os-chip--type">
-              <b-icon :icon="getOrderTypeIcon(order.orderType)"></b-icon>
+          <div class="os-meta">
+            <span v-if="formattedTime" class="os-chip">
+              <b-icon icon="clock" aria-hidden="true"></b-icon>
+              {{ formattedTime }}
+            </span>
+            <span v-if="order.orderType" class="os-chip">
+              <b-icon :icon="getOrderTypeIcon(order.orderType)" aria-hidden="true"></b-icon>
               {{ getOrderTypeText(order.orderType) }}
             </span>
             <span v-if="order.tableNumber" class="os-chip">
-              <b-icon icon="table"></b-icon>
-              {{ $t('table') || 'طاولة' }} #{{ order.tableNumber }}
+              <b-icon icon="grid-3x3-gap" aria-hidden="true"></b-icon>
+              {{ $t('table') || 'طاولة' }} {{ order.tableNumber }}
             </span>
             <span v-if="order.paymentStatus" class="os-chip" :class="paymentChipClass">
-              <b-icon :icon="getPaymentStatusIcon(order.paymentStatus)"></b-icon>
+              <b-icon :icon="getPaymentStatusIcon(order.paymentStatus)" aria-hidden="true"></b-icon>
               {{ getPaymentStatusText(order.paymentStatus) }}
             </span>
           </div>
 
-          <div class="os-stats">
-            <div class="os-stat">
-              <b-icon icon="box-seam"></b-icon>
-              <div>
-                <span class="os-stat-val">{{ order.itemsCount }}</span>
-                <span class="os-stat-lbl">{{ $t('itemsCount') || 'عدد العناصر' }}</span>
-              </div>
-            </div>
-            <div class="os-stat">
-              <b-icon icon="cash-stack"></b-icon>
-              <div>
-                <span class="os-stat-val">{{ formattedTotal }}</span>
-                <span class="os-stat-lbl">{{ $t('orderTotal') || 'المجموع' }} (د.ع)</span>
-              </div>
-            </div>
-          </div>
-
           <!-- Items -->
           <div v-if="order.items && order.items.length" class="os-items">
-            <h3 class="os-items-title">{{ $t('orderItems') || 'عناصر الطلب' }}</h3>
-            <div class="os-items-list">
-              <div v-for="item in order.items" :key="item.id" class="os-item-row">
-                <div class="os-item-info">
-                  <span class="os-item-name">{{ item.itemName }}</span>
-                  <span class="os-item-qty">× {{ item.quantity }}</span>
-                </div>
-                <span class="os-item-price">{{ formatPrice(item.total) }} د.ع</span>
-              </div>
-            </div>
+            <h3 class="os-h3">
+              {{ $t('orderItems') || 'عناصر الطلب' }}
+              <span class="os-count">{{ order.itemsCount }}</span>
+            </h3>
+            <ul class="os-items-list">
+              <li v-for="item in order.items" :key="item.id" class="os-item">
+                <span class="os-item-qty">{{ item.quantity }}×</span>
+                <span class="os-item-name">{{ item.itemName }}</span>
+                <span class="os-item-price">{{ formatPrice(item.total) }}</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="os-total">
+            <span>{{ $t('orderTotal') || 'المجموع' }}</span>
+            <strong>{{ formattedTotal }} <small>د.ع</small></strong>
           </div>
 
           <!-- Delivery -->
-          <div v-if="order.orderType === 'Delivery' && order.deliveryStatus" class="os-delivery">
-            <div class="os-delivery-badge" :class="getDeliveryStatusClass(order.deliveryStatus)">
-              <b-icon icon="truck"></b-icon>
+          <div v-if="order.orderType === 'Delivery' && order.deliveryStatus" class="os-box">
+            <span class="os-badge" :class="getDeliveryStatusClass(order.deliveryStatus)">
+              <b-icon icon="truck" aria-hidden="true"></b-icon>
               {{ getDeliveryStatusText(order.deliveryStatus) }}
-            </div>
-            <p v-if="order.deliveryDriver" class="os-driver">
-              <b-icon icon="person"></b-icon>
+            </span>
+            <p v-if="order.deliveryDriver" class="os-box-line">
+              <b-icon icon="person" aria-hidden="true"></b-icon>
               {{ $t('driverName') || 'السائق' }}: {{ order.deliveryDriver.name }}
             </p>
           </div>
 
           <!-- Notes -->
-          <div v-if="order.notes" class="os-notes">
-            <b-icon icon="chat-left-text"></b-icon>
+          <div v-if="order.notes" class="os-box os-notes">
+            <b-icon icon="chat-left-text" aria-hidden="true"></b-icon>
             <p>{{ order.notes }}</p>
           </div>
+        </section>
 
-          <div class="os-refresh">
-            <b-icon icon="arrow-clockwise" class="os-refresh-icon"></b-icon>
-            {{ $t('autoRefresh') || 'تحديث تلقائي كل 10 ثوانٍ' }}
+        <!-- Actions -->
+        <div class="os-actions">
+          <button type="button" class="po-btn po-btn--primary po-btn--block" @click="shareTracking">
+            <b-icon :icon="shareState === 'copied' ? 'check2' : 'share'" aria-hidden="true"></b-icon>
+            {{ shareState === 'copied'
+              ? ($t('linkCopied') || 'تم نسخ الرابط')
+              : ($t('shareTrackingLink') || 'مشاركة رابط التتبع') }}
+          </button>
+          <div class="os-actions-row">
+            <button type="button" class="po-btn po-btn--ghost" @click="resetSearch">
+              <b-icon icon="search" aria-hidden="true"></b-icon>
+              {{ $t('searchAnotherOrder') || 'بحث عن طلب آخر' }}
+            </button>
+            <router-link :to="newOrderLink" class="po-btn po-btn--ghost">
+              <b-icon icon="bag-plus" aria-hidden="true"></b-icon>
+              {{ $t('newOrder') || 'طلب جديد' }}
+            </router-link>
           </div>
         </div>
-
-        <button type="button" class="os-btn os-btn--primary os-share" @click="shareTracking">
-          <b-icon :icon="shareState === 'copied' ? 'check2' : 'share'"></b-icon>
-          {{ shareState === 'copied'
-            ? ($t('linkCopied') || 'تم نسخ الرابط')
-            : ($t('shareTrackingLink') || 'مشاركة رابط التتبع') }}
-        </button>
-
-        <div class="os-actions">
-          <button type="button" class="os-btn os-btn--outline" @click="resetSearch">
-            <b-icon icon="search"></b-icon>
-            {{ $t('searchAnotherOrder') || 'بحث عن طلب آخر' }}
-          </button>
-          <router-link :to="menuLink" class="os-btn os-btn--ghost">
-            <b-icon icon="book"></b-icon>
-            {{ $t('publicMenu') || 'القائمة' }}
-          </router-link>
-        </div>
-      </section>
+      </template>
     </main>
 
-    <footer class="os-footer">
-      <p>{{ restaurantName }}</p>
-      <span>Lite Casher</span>
+    <footer class="po-footer">
+      <span>{{ restaurantName }}</span>
+      <span class="po-footer-brand">Lite Casher</span>
     </footer>
   </div>
 </template>
@@ -259,6 +237,7 @@
 <script>
 import { HTTP } from '../http/api.js';
 import { formatBusinessDateTime } from '../utils/formatBusinessDateTime.js';
+import { initialOf } from '../utils/publicMenu.js';
 import {
   getMyOrders,
   rememberOrder,
@@ -288,8 +267,13 @@ export default {
     };
   },
   computed: {
-    menuLink() {
-      return `/menu/${this.commercialUserId}`;
+    newOrderLink() {
+      return `/order/${this.commercialUserId}`;
+    },
+    /** Still changing: keep the "updating live" pill visible. */
+    isLive() {
+      const s = this.order?.orderStatus;
+      return !!s && s !== 'Completed' && s !== 'Cancelled';
     },
     isCancelled() {
       return this.order?.orderStatus === 'Cancelled';
@@ -326,7 +310,7 @@ export default {
       return icons[this.order?.orderStatus] || 'receipt';
     },
     statusHeroClass() {
-      return `os-status-hero--${(this.order?.orderStatus || 'pending').toLowerCase()}`;
+      return `os-status--${(this.order?.orderStatus || 'pending').toLowerCase()}`;
     },
     paymentChipClass() {
       const s = this.order?.paymentStatus;
@@ -352,8 +336,8 @@ export default {
     timelineProgress() {
       const current = this.order?.orderStatus || 'Pending';
       const idx = STATUS_ORDER.indexOf(current);
-      if (idx < 0) return '0%';
-      return `${(idx / (STATUS_ORDER.length - 1)) * 100}%`;
+      if (idx < 0) return 0;
+      return idx / (STATUS_ORDER.length - 1);
     },
     formattedTime() {
       if (!this.order?.insertDate) return '';
@@ -373,15 +357,16 @@ export default {
     }
 
     this.loadRestaurantInfo();
-    document.documentElement.classList.add('order-status-page');
+    document.documentElement.classList.add('public-shop-page');
     this.loadMyOrders();
   },
   beforeDestroy() {
     this.stopAutoRefresh();
     if (this.shareTimer) clearTimeout(this.shareTimer);
-    document.documentElement.classList.remove('order-status-page');
+    document.documentElement.classList.remove('public-shop-page');
   },
   methods: {
+    initialOf,
     async searchOrder() {
       if (!this.orderCodeInput.trim()) {
         this.error = this.$t('enterOrderCode') || 'يرجى إدخال كود الطلب';
@@ -488,6 +473,15 @@ export default {
         Cancelled: this.$t('cancelled') || 'ملغي',
       }[status] || status || '';
     },
+    myOrderIcon(status) {
+      return {
+        Pending: 'clock-history',
+        Processing: 'fire',
+        Ready: 'bag-check-fill',
+        Completed: 'check2-circle',
+        Cancelled: 'x-circle',
+      }[status] || 'receipt';
+    },
     formatMyOrderDate(at) {
       if (!at) return '';
       try {
@@ -586,425 +580,310 @@ export default {
 };
 </script>
 
+<style scoped src="../assets/css/public-shop.css"></style>
+<style src="../assets/css/public-shop-global.css"></style>
+
 <style scoped>
 .os {
-  --os-bg: #f7f3ee;
-  --os-surface: #ffffff;
-  --os-accent: #b8864a;
-  --os-accent-dark: #966b35;
-  --os-accent-soft: rgba(184, 134, 74, 0.12);
-  --os-text: #1c1917;
-  --os-muted: #78716c;
-  --os-border: #e7e0d8;
-  --os-shadow: 0 4px 24px rgba(28, 25, 23, 0.08);
-  --os-radius: 16px;
-
-  min-height: 100vh;
-  background: var(--os-bg);
-  color: var(--os-text);
-  font-family: 'Cairo', sans-serif;
-  padding-bottom: 2rem;
-}
-
-/* Hero */
-.os-hero {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(145deg, #2c2419 0%, #1a1612 55%, #0f0d0b 100%);
-  color: #fff;
-}
-
-.os-hero-bg {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 80% 60% at 80% 20%, rgba(184, 134, 74, 0.25), transparent),
-    radial-gradient(ellipse 60% 50% at 10% 80%, rgba(184, 134, 74, 0.12), transparent);
-  pointer-events: none;
-}
-
-.os-hero-inner {
-  position: relative;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 2rem 1.25rem 1.75rem;
-}
-
-.os-brand {
   display: flex;
-  align-items: center;
-  gap: 1.125rem;
+  flex-direction: column;
 }
 
-.os-logo {
-  width: 76px;
-  height: 76px;
-  object-fit: contain;
-  border-radius: 50%;
-  background: #fff;
-  padding: 0.4rem;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+.os-wrap {
+  max-width: 620px;
 }
 
-.os-logo-fallback {
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  background: var(--os-accent-soft);
-  border: 2px solid rgba(184, 134, 74, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.75rem;
-  color: var(--os-accent);
-}
-
-.os-eyebrow {
-  margin: 0 0 0.2rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.55);
-  letter-spacing: 0.04em;
-}
-
-.os-title {
-  margin: 0 0 0.3rem;
-  font-size: clamp(1.375rem, 4vw, 1.875rem);
-  font-weight: 800;
-  line-height: 1.25;
-  color: #fff8f0;
-  background: none;
-  -webkit-text-fill-color: #fff8f0;
-}
-
-.os-tagline {
-  margin: 0;
-  font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.62);
-}
-
-/* Main */
 .os-main {
-  max-width: 640px;
-  margin: -1rem auto 0;
-  padding: 0 1.25rem;
-  position: relative;
-  z-index: 1;
-}
-
-/* Search card */
-.os-search-card {
-  background: var(--os-surface);
-  border-radius: var(--os-radius);
-  padding: 1.5rem;
-  box-shadow: var(--os-shadow);
-  border: 1px solid var(--os-border);
-}
-
-.os-search-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.875rem;
-  margin-bottom: 1.25rem;
-}
-
-.os-search-head-icon {
-  font-size: 1.5rem;
-  color: var(--os-accent);
-  margin-top: 0.15rem;
-}
-
-.os-search-title {
-  margin: 0 0 0.2rem;
-  font-size: 1.125rem;
-  font-weight: 800;
-}
-
-.os-search-sub {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--os-muted);
-}
-
-.os-search-form {
-  display: flex;
-  gap: 0.625rem;
-}
-
-.os-input-wrap {
   flex: 1;
-  position: relative;
-}
-
-.os-input-icon {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--os-muted);
-  pointer-events: none;
-}
-
-.os-input {
-  width: 100%;
-  padding: 0.875rem 2.75rem 0.875rem 1rem;
-  border: 1.5px solid var(--os-border);
-  border-radius: 12px;
-  font-family: inherit;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  color: var(--os-text);
-  background: var(--os-bg);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.os-input:focus {
-  outline: none;
-  border-color: var(--os-accent);
-  box-shadow: 0 0 0 3px var(--os-accent-soft);
-  background: var(--os-surface);
-}
-
-.os-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1.25rem;
-  border-radius: 12px;
-  font-family: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  border: none;
-  cursor: pointer;
-  text-decoration: none;
-  transition: transform 0.15s, box-shadow 0.2s;
-  white-space: nowrap;
-}
-
-.os-btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.os-btn--primary {
-  background: linear-gradient(135deg, var(--os-accent) 0%, var(--os-accent-dark) 100%);
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(184, 134, 74, 0.35);
-}
-
-.os-btn--primary:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.os-btn--outline {
-  background: var(--os-surface);
-  color: var(--os-accent-dark);
-  border: 1.5px solid var(--os-accent);
-  flex: 1;
-}
-
-.os-btn--ghost {
-  background: var(--os-bg);
-  color: var(--os-text);
-  border: 1.5px solid var(--os-border);
-}
-
-.os-inline-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-  color: var(--os-muted);
-  font-size: 0.9375rem;
-}
-
-.os-spinner {
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--os-border);
-  border-top-color: var(--os-accent);
-  border-radius: 50%;
-  animation: os-spin 0.7s linear infinite;
-}
-
-@keyframes os-spin {
-  to { transform: rotate(360deg); }
-}
-
-.os-alert {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-  padding: 1rem;
-  border-radius: 12px;
-  font-size: 0.9375rem;
-}
-
-.os-alert--error {
-  background: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
-}
-
-.os-alert p {
-  margin: 0 0 0.35rem;
-}
-
-.os-link-btn {
-  background: none;
-  border: none;
-  color: #b91c1c;
-  font-family: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: underline;
-  padding: 0;
-  font-size: 0.875rem;
-}
-
-.os-hint {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px dashed var(--os-border);
-  color: #78716c;
-  font-size: 0.875rem;
-}
-
-.os-hint span,
-.os-hint .b-icon {
-  color: #78716c;
-  -webkit-text-fill-color: #78716c;
-}
-
-/* Result */
-.os-result {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  padding-block: 1.25rem 0.5rem;
 }
 
-/* Status hero — light card, accent border (matches menu theme) */
-.os-status-hero {
+.os-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Header extras ---------- */
+.os-sub {
+  margin: 0.25rem 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--po-muted);
+}
+
+.os-top-link {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 12px;
+  background: var(--po-accent-soft);
+  color: var(--po-accent);
+  font-size: 0.875rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.os-top-link:hover {
+  color: var(--po-accent);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--po-accent) 15%, #ffffff);
+}
+
+/* ---------- Cards ---------- */
+.os-card {
+  background: var(--po-surface);
+  border: 1px solid var(--po-border);
+  border-radius: 20px;
+  box-shadow: var(--po-shadow-sm);
+  padding: 1.25rem;
+}
+
+.os-h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.os-h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.os-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--po-muted);
+}
+
+/* ---------- Search ---------- */
+.os-search {
   text-align: center;
-  padding: 1.75rem 1.25rem;
-  border-radius: var(--os-radius);
-  background: var(--os-surface);
-  border: 1px solid var(--os-border);
-  border-right: 5px solid var(--os-status-accent, var(--os-accent));
-  box-shadow: var(--os-shadow);
-  color: var(--os-text);
+  padding-block: 1.75rem 1.5rem;
 }
 
-.os-status-hero--pending {
-  --os-status-accent: #d4a017;
-  --os-status-soft: rgba(212, 160, 23, 0.12);
-  --os-status-icon: #b8860b;
-  background: linear-gradient(135deg, rgba(212, 160, 23, 0.1) 0%, var(--os-surface) 55%);
+.os-search-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 0.85rem;
+  border-radius: 20px;
+  background: var(--po-accent-soft);
+  color: var(--po-accent);
+  display: grid;
+  place-items: center;
+  font-size: 1.75rem;
 }
 
-.os-status-hero--processing {
-  --os-status-accent: #b8864a;
-  --os-status-soft: rgba(184, 134, 74, 0.14);
-  --os-status-icon: #966b35;
-  background: linear-gradient(135deg, rgba(184, 134, 74, 0.12) 0%, var(--os-surface) 55%);
+.os-search-form {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
 }
 
-.os-status-hero--ready {
-  --os-status-accent: #5a9a6e;
-  --os-status-soft: rgba(90, 154, 110, 0.12);
-  --os-status-icon: #3d7a52;
-  background: linear-gradient(135deg, rgba(90, 154, 110, 0.1) 0%, var(--os-surface) 55%);
+.os-code-input {
+  min-height: 56px;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
 }
 
-.os-status-hero--completed {
-  --os-status-accent: #78716c;
-  --os-status-soft: rgba(120, 113, 108, 0.1);
-  --os-status-icon: #57534e;
-  background: linear-gradient(135deg, rgba(120, 113, 108, 0.08) 0%, var(--os-surface) 55%);
+.os-code-input::placeholder {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #9ca3af;
 }
 
-.os-status-hero--cancelled {
-  --os-status-accent: #c45c5c;
-  --os-status-soft: rgba(196, 92, 92, 0.1);
-  --os-status-icon: #b04040;
-  background: linear-gradient(135deg, rgba(196, 92, 92, 0.08) 0%, var(--os-surface) 55%);
-}
-
-.os-status-icon-wrap {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 0.75rem;
-  background: var(--os-status-soft, var(--os-accent-soft));
-  color: var(--os-status-icon, var(--os-accent-dark));
-  border-radius: 50%;
+.os-hint,
+.os-alert {
+  margin: 0.85rem 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.625rem;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--po-muted);
+}
+
+.os-alert {
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--po-danger) 8%, #ffffff);
+  color: var(--po-danger);
+  font-weight: 700;
+}
+
+/* ---------- My orders ---------- */
+.os-my {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.os-section-head {
+  display: flex;
+  flex-direction: column;
+  padding-inline: 0.25rem;
+  margin-bottom: 0.15rem;
+}
+
+.os-section-sub {
+  font-size: 0.8125rem;
+  color: var(--po-muted);
+}
+
+.os-my-order {
+  width: 100%;
+  font-family: inherit;
+  text-align: start;
+}
+
+.os-my-order.po-track--completed {
+  --po-track: var(--po-muted);
+}
+
+.os-my-order.po-track--cancelled {
+  --po-track: var(--po-danger);
+}
+
+.os-my-date {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--po-muted);
+}
+
+.os-chev {
+  flex-shrink: 0;
+  color: var(--po-muted);
+}
+
+[dir='ltr'] .os-chev {
+  transform: scaleX(-1);
+}
+
+/* ---------- Status ---------- */
+.os-status {
+  --os-tone: var(--po-accent);
+  text-align: center;
+  padding-block: 1.75rem 1.25rem;
+  background:
+    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--os-tone) 10%, transparent), transparent 70%),
+    var(--po-surface);
+  border-color: color-mix(in srgb, var(--os-tone) 22%, var(--po-border));
+}
+
+.os-status--processing {
+  --os-tone: #d97706;
+}
+
+.os-status--ready,
+.os-status--completed {
+  --os-tone: var(--po-success);
+}
+
+.os-status--cancelled {
+  --os-tone: var(--po-danger);
+}
+
+.os-status-icon {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 0.85rem;
+  border-radius: 50%;
+  background: var(--os-tone);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--os-tone) 30%, transparent);
+}
+
+.os-status--pending .os-status-icon,
+.os-status--processing .os-status-icon,
+.os-status--ready .os-status-icon {
+  animation: os-ring 2.2s infinite;
+}
+
+@keyframes os-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--os-tone) 35%, transparent); }
+  70% { box-shadow: 0 0 0 14px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 .os-status-label {
-  margin: 0 0 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--os-muted);
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--po-muted);
 }
 
-.os-status-text {
-  margin: 0 0 0.35rem;
-  font-size: 1.625rem;
+.os-status .os-status-text {
+  margin: 0.1rem 0 0;
+  font-size: 1.6rem;
   font-weight: 800;
-  color: var(--os-status-icon, var(--os-accent-dark));
+  color: var(--os-tone) !important;
 }
 
 .os-status-hint {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--os-muted);
-  line-height: 1.55;
+  margin: 0.35rem auto 0;
+  max-width: 36ch;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--po-muted);
 }
 
-/* Timeline */
-.os-timeline {
+/* Stepper */
+.os-steps {
   position: relative;
-  display: flex;
-  justify-content: space-between;
-  background: var(--os-surface);
-  border-radius: var(--os-radius);
-  padding: 1.25rem 1rem 1rem;
-  border: 1px solid var(--os-border);
-  box-shadow: var(--os-shadow);
-  overflow: hidden;
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
 }
 
-.os-timeline-track {
-  position: absolute;
-  top: 2.05rem;
-  right: 12%;
-  left: 12%;
-  height: 3px;
-  background: var(--os-border);
-  border-radius: 2px;
-  pointer-events: none;
-}
-
-.os-timeline-track::after {
+.os-steps::before,
+.os-steps::after {
   content: '';
   position: absolute;
-  top: 0;
-  right: 0;
-  height: 100%;
-  width: var(--progress, 0%);
-  background: var(--os-accent);
-  border-radius: 2px;
-  transition: width 0.5s ease;
+  top: 15px;
+  inset-inline-start: 12.5%;
+  height: 3px;
+  border-radius: 3px;
+}
+
+.os-steps::before {
+  inset-inline-end: 12.5%;
+  background: var(--po-border);
+}
+
+.os-steps::after {
+  width: calc(75% * var(--os-p, 0));
+  background: var(--os-tone);
+  transition: width 0.6s var(--po-ease);
 }
 
 .os-step {
@@ -1014,453 +893,340 @@ export default {
   flex-direction: column;
   align-items: center;
   gap: 0.4rem;
-  flex: 1;
 }
 
 .os-step-dot {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--os-bg);
-  border: 2px solid var(--os-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  background: var(--po-surface);
+  border: 2px solid var(--po-border);
+  color: var(--po-muted);
   font-size: 0.8125rem;
   font-weight: 800;
-  color: var(--os-muted);
-  transition: all 0.3s;
+  transition: background 0.3s, border-color 0.3s, color 0.3s;
 }
 
-.os-step--done .os-step-dot,
+.os-step--done .os-step-dot {
+  background: var(--os-tone);
+  border-color: var(--os-tone);
+  color: #fff;
+}
+
 .os-step--active .os-step-dot {
-  background: var(--os-accent);
-  border-color: var(--os-accent);
+  border-color: var(--os-tone);
+  color: var(--os-tone);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--os-tone) 15%, transparent);
+}
+
+.os-step--done.os-step--active .os-step-dot {
   color: #fff;
 }
 
 .os-step-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  color: var(--os-muted);
+  color: var(--po-muted);
   text-align: center;
 }
 
-.os-step--active .os-step-label,
-.os-step--done .os-step-label {
-  color: var(--os-accent-dark);
+.os-step--done .os-step-label,
+.os-step--active .os-step-label {
+  color: var(--po-text);
 }
 
-/* Order card */
-.os-order-card {
-  background: var(--os-surface);
-  border-radius: var(--os-radius);
-  padding: 1.25rem;
-  border: 1px solid var(--os-border);
-  box-shadow: var(--os-shadow);
+.os-live {
+  margin: 1.25rem 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--po-bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--po-muted);
+}
+
+.os-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--po-success);
+  animation: os-blink 1.6s infinite;
+}
+
+@keyframes os-blink {
+  50% { opacity: 0.3; }
+}
+
+/* ---------- Order details ---------- */
+.os-order {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 .os-order-top {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--os-border);
-  margin-bottom: 1rem;
-}
-
-.os-order-label {
-  font-size: 0.8125rem;
-  color: var(--os-muted);
-  font-weight: 600;
 }
 
 .os-order-code {
-  font-size: 1.5rem;
+  display: block;
+  font-size: 1.35rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  margin-top: 0.15rem;
+  letter-spacing: 0.04em;
+  unicode-bidi: isolate;
 }
 
-.os-daily-num {
-  display: inline-block;
-  margin-top: 0.35rem;
-  font-size: 0.875rem;
+.os-daily {
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 14px;
+  background: var(--po-accent-soft);
+  text-align: center;
+}
+
+.os-daily strong {
+  display: block;
+  font-size: 1.35rem;
   font-weight: 800;
-  color: var(--os-accent-dark);
-  background: var(--os-accent-soft);
-  padding: 0.15rem 0.55rem;
-  border-radius: 6px;
+  line-height: 1.2;
+  color: var(--po-accent);
 }
 
-.os-order-time {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8125rem;
-  color: var(--os-muted);
-  background: var(--os-bg);
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  white-space: nowrap;
-}
-
-.os-chips {
+.os-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 0.4rem;
 }
 
 .os-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.35rem 0.75rem;
+  padding: 0.3rem 0.7rem;
   border-radius: 999px;
+  background: var(--po-bg);
+  border: 1px solid var(--po-border);
   font-size: 0.8125rem;
   font-weight: 700;
-  background: var(--os-bg);
-  color: var(--os-text);
-  border: 1px solid var(--os-border);
+  color: var(--po-text);
 }
 
-.os-chip--type {
-  background: var(--os-accent-soft);
-  color: var(--os-accent-dark);
-  border-color: transparent;
+.os-chip--paid {
+  background: color-mix(in srgb, var(--po-success) 9%, #ffffff);
+  border-color: color-mix(in srgb, var(--po-success) 30%, #ffffff);
+  color: var(--po-success);
 }
 
-.os-chip--paid { background: #dcfce7; color: #166534; border-color: transparent; }
-.os-chip--pending-pay { background: #fef3c7; color: #92400e; border-color: transparent; }
-.os-chip--refunded { background: #fee2e2; color: #991b1b; border-color: transparent; }
-
-.os-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+.os-chip--pending-pay {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
 }
 
-.os-stat {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem;
-  background: var(--os-bg);
-  border-radius: 12px;
+.os-chip--refunded {
+  background: color-mix(in srgb, var(--po-danger) 7%, #ffffff);
+  border-color: color-mix(in srgb, var(--po-danger) 25%, #ffffff);
+  color: var(--po-danger);
 }
 
-.os-stat .b-icon {
-  font-size: 1.375rem;
-  color: var(--os-accent);
-}
-
-.os-stat-val {
-  display: block;
-  font-size: 1.125rem;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.os-stat-lbl {
+.os-count {
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 0.4rem;
+  border-radius: 999px;
+  background: var(--po-bg);
+  display: inline-grid;
+  place-items: center;
   font-size: 0.75rem;
-  color: var(--os-muted);
-}
-
-.os-items-title {
-  margin: 0 0 0.75rem;
-  font-size: 1rem;
-  font-weight: 800;
+  color: var(--po-muted);
 }
 
 .os-items-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
 }
 
-.os-item-row {
+.os-item {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.625rem 0.75rem;
-  background: var(--os-bg);
-  border-radius: 10px;
-  gap: 0.75rem;
-}
-
-.os-item-name {
-  font-weight: 700;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px dashed var(--po-border);
   font-size: 0.9375rem;
+}
+
+.os-item:last-child {
+  border-bottom: 0;
 }
 
 .os-item-qty {
-  font-size: 0.8125rem;
-  color: var(--os-muted);
-  margin-right: 0.35rem;
+  flex-shrink: 0;
+  min-width: 2.2em;
+  font-weight: 800;
+  color: var(--po-accent);
+}
+
+.os-item-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .os-item-price {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--po-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.os-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: var(--po-bg);
+  font-weight: 700;
+}
+
+.os-total strong {
+  font-size: 1.25rem;
   font-weight: 800;
-  color: var(--os-accent-dark);
-  white-space: nowrap;
-  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.os-delivery {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--os-border);
+.os-total small {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--po-muted);
 }
 
-.os-delivery-badge {
+.os-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--po-border);
+}
+
+.os-box-line {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.5rem 0.875rem;
-  border-radius: 999px;
   font-size: 0.875rem;
-  font-weight: 700;
-  color: #fff;
+  font-weight: 600;
 }
 
-.os-delivery--pending { background: #d97706; }
-.os-delivery--transit { background: #2563eb; }
-.os-delivery--done { background: #059669; }
-.os-delivery--fail { background: #dc2626; }
-
-.os-driver {
-  margin: 0.625rem 0 0;
-  font-size: 0.875rem;
-  color: var(--os-muted);
-  display: flex;
+.os-badge {
+  display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--po-accent-soft);
+  color: var(--po-accent);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.os-delivery--transit {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.os-delivery--done {
+  background: color-mix(in srgb, var(--po-success) 9%, #ffffff);
+  color: var(--po-success);
+}
+
+.os-delivery--fail {
+  background: color-mix(in srgb, var(--po-danger) 8%, #ffffff);
+  color: var(--po-danger);
 }
 
 .os-notes {
-  display: flex;
-  gap: 0.625rem;
-  margin-top: 1rem;
-  padding: 0.875rem;
-  background: #fffbeb;
-  border-radius: 10px;
-  border-right: 3px solid #f59e0b;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.6rem;
+  background: var(--po-bg);
+  border-color: transparent;
+  color: var(--po-muted);
 }
 
 .os-notes p {
   margin: 0;
   font-size: 0.875rem;
-  color: #92400e;
-  line-height: 1.5;
+  line-height: 1.6;
+  white-space: pre-line;
+  color: var(--po-text);
 }
 
-.os-notes .b-icon {
-  color: #f59e0b;
-  flex-shrink: 0;
-  margin-top: 0.1rem;
-}
-
-.os-refresh {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px dashed var(--os-border);
-  font-size: 0.8125rem;
-  color: var(--os-muted);
-}
-
-.os-refresh-icon {
-  animation: os-spin 2s linear infinite;
-}
-
+/* ---------- Actions ---------- */
 .os-actions {
   display: flex;
-  gap: 0.625rem;
-}
-
-.os-share {
-  width: 100%;
-  margin-bottom: 0.625rem;
-}
-
-/* My orders */
-.os-my {
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px dashed var(--os-border);
-  display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
-.os-my-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.25rem;
+.os-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
 }
 
-.os-my-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--os-text);
+.os-actions-row .po-btn {
+  font-size: 0.9375rem;
+  padding-inline: 0.75rem;
 }
 
-.os-my-sub {
-  font-size: 0.75rem;
-  color: var(--os-muted);
+.os-actions-row .po-btn:hover {
+  color: var(--po-text);
+  text-decoration: none;
+  border-color: color-mix(in srgb, var(--po-accent) 35%, var(--po-border));
 }
 
-.os-my-order {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  width: 100%;
-  min-height: 56px;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid var(--os-border);
-  border-radius: 14px;
-  background: var(--os-surface);
-  font-family: inherit;
-  color: var(--os-text);
-  text-align: start;
-  cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.os-my-order:hover {
-  border-color: var(--os-accent);
-  box-shadow: var(--os-shadow);
-}
-
-.os-my-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.4;
-}
-
-.os-my-code {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.os-my-date {
-  font-size: 0.75rem;
-  color: var(--os-muted);
-}
-
-.os-my-status {
-  flex-shrink: 0;
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  background: var(--os-accent-soft);
-  color: var(--os-accent-dark);
-}
-
-.os-my-status--processing {
-  background: rgba(217, 119, 6, 0.12);
-  color: #b45309;
-}
-
-.os-my-status--ready,
-.os-my-status--completed {
-  background: rgba(5, 150, 105, 0.12);
-  color: #047857;
-}
-
-.os-my-status--cancelled {
-  background: rgba(220, 38, 38, 0.1);
-  color: #b91c1c;
-}
-
-/* Footer */
-.os-footer {
-  text-align: center;
-  padding: 2rem 1rem 0.5rem;
-  color: var(--os-muted);
-  font-size: 0.8125rem;
-}
-
-.os-footer p {
-  margin: 0 0 0.2rem;
-  font-weight: 600;
-  color: var(--os-text);
-}
-
-/* Responsive */
-@media (max-width: 520px) {
-  .os-brand {
-    flex-direction: column;
-    text-align: center;
+@media (max-width: 420px) {
+  .os-top-link-text {
+    display: none;
   }
 
-  .os-search-form {
-    flex-direction: column;
+  .os-top-link {
+    padding-inline: 0.7rem;
   }
 
-  .os-btn--primary {
-    width: 100%;
-  }
-
-  .os-order-top {
-    flex-direction: column;
-  }
-
-  .os-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .os-step-label {
-    font-size: 0.625rem;
-  }
-
-  .os-actions {
-    flex-direction: column;
+  .os-card {
+    padding: 1rem;
   }
 }
-</style>
 
-<style>
-html.order-status-page,
-html.order-status-page body {
-  background: #f7f3ee !important;
-  color: #1c1917 !important;
+@media (min-width: 768px) {
+  .os-main {
+    padding-top: 2rem;
+  }
 }
 
-html.order-status-page #app {
-  background: #f7f3ee;
-}
+@media (prefers-reduced-motion: reduce) {
+  .os-status-icon,
+  .os-live-dot {
+    animation: none !important;
+  }
 
-html.order-status-page .os-title {
-  color: #fff8f0 !important;
-  -webkit-text-fill-color: #fff8f0 !important;
-  background: none !important;
-}
-
-html.order-status-page .os-hint,
-html.order-status-page .os-hint span,
-html.order-status-page .os-footer,
-html.order-status-page .os-state,
-html.order-status-page .os-search-sub {
-  -webkit-text-fill-color: unset !important;
-  background: none !important;
-}
-
-html.order-status-page .os-hint,
-html.order-status-page .os-hint span {
-  color: #78716c !important;
+  .os-steps::after {
+    transition: none;
+  }
 }
 </style>

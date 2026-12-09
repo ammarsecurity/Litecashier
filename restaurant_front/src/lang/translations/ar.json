@@ -1901,5 +1901,6 @@
   "yourOrder": "طلبك",
   "shareTrackingLink": "مشاركة رابط التتبع",
   "myOrders": "طلباتي",
-  "myOrdersHint": "الطلبات التي أرسلتها من هذا الجهاز"
+  "myOrdersHint": "الطلبات التي أرسلتها من هذا الجهاز",
+  "liveUpdates": "يتحدث تلقائياً"
 }

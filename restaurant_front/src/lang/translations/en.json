@@ -1898,5 +1898,6 @@
   "yourOrder": "Your order",
   "shareTrackingLink": "Share tracking link",
   "myOrders": "My orders",
-  "myOrdersHint": "Orders placed from this device"
+  "myOrdersHint": "Orders placed from this device",
+  "liveUpdates": "Updating live"
 }
