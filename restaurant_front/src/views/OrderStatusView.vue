@@ -86,6 +86,29 @@
           <b-icon icon="receipt"></b-icon>
           <span>{{ $t('orderCodeOnReceipt') || 'ستجد كود الطلب على الفاتورة' }}</span>
         </div>
+
+        <!-- Orders placed from this device -->
+        <div v-if="myOrders.length" class="os-my">
+          <div class="os-my-head">
+            <h3 class="os-my-title">{{ $t('myOrders') || 'طلباتي' }}</h3>
+            <span class="os-my-sub">{{ $t('myOrdersHint') || 'الطلبات التي أرسلتها من هذا الجهاز' }}</span>
+          </div>
+          <button
+            v-for="o in myOrders"
+            :key="o.code"
+            type="button"
+            class="os-my-order"
+            @click="openMyOrder(o.code)"
+          >
+            <span class="os-my-main">
+              <bdi class="os-my-code" dir="ltr">#{{ o.code }}</bdi>
+              <span class="os-my-date">{{ formatMyOrderDate(o.at) }}</span>
+            </span>
+            <span class="os-my-status" :class="'os-my-status--' + String(o.status || 'Pending').toLowerCase()">
+              {{ orderStatusLabel(o.status) }}
+            </span>
+          </button>
+        </div>
       </section>
 
       <!-- Order result -->
@@ -206,6 +229,13 @@
           </div>
         </div>
 
+        <button type="button" class="os-btn os-btn--primary os-share" @click="shareTracking">
+          <b-icon :icon="shareState === 'copied' ? 'check2' : 'share'"></b-icon>
+          {{ shareState === 'copied'
+            ? ($t('linkCopied') || 'تم نسخ الرابط')
+            : ($t('shareTrackingLink') || 'مشاركة رابط التتبع') }}
+        </button>
+
         <div class="os-actions">
           <button type="button" class="os-btn os-btn--outline" @click="resetSearch">
             <b-icon icon="search"></b-icon>
@@ -229,6 +259,13 @@
 <script>
 import { HTTP } from '../http/api.js';
 import { formatBusinessDateTime } from '../utils/formatBusinessDateTime.js';
+import {
+  getMyOrders,
+  rememberOrder,
+  refreshOrderStatuses,
+  trackingUrl,
+  shareOrCopy,
+} from '../utils/myOrders.js';
 
 const STATUS_ORDER = ['Pending', 'Processing', 'Ready', 'Completed'];
 
@@ -246,6 +283,8 @@ export default {
       restaurantLogo: '',
       logoError: false,
       commercialUserId: null,
+      myOrders: [],
+      shareState: '',
     };
   },
   computed: {
@@ -335,9 +374,11 @@ export default {
 
     this.loadRestaurantInfo();
     document.documentElement.classList.add('order-status-page');
+    this.loadMyOrders();
   },
   beforeDestroy() {
     this.stopAutoRefresh();
+    if (this.shareTimer) clearTimeout(this.shareTimer);
     document.documentElement.classList.remove('order-status-page');
   },
   methods: {
@@ -358,6 +399,8 @@ export default {
 
         if (response.data && !response.data.errorStatus && response.data.data) {
           this.order = response.data.data;
+          this.rememberCurrentOrder();
+          this.syncUrlWithOrder();
           this.startAutoRefresh();
 
           if (this.previousStatus && this.previousStatus !== this.order.orderStatus) {
@@ -388,6 +431,7 @@ export default {
         if (response.data && !response.data.errorStatus && response.data.data) {
           const oldStatus = this.order.orderStatus;
           this.order = response.data.data;
+          this.rememberCurrentOrder();
 
           if (oldStatus !== this.order.orderStatus) {
             this.playNotificationSound();
@@ -407,7 +451,71 @@ export default {
         this.refreshInterval = null;
       }
     },
+    rememberCurrentOrder() {
+      if (!this.order || !this.order.orderCode) return;
+      rememberOrder(this.commercialUserId, {
+        code: this.order.orderCode,
+        status: this.order.orderStatus,
+        total: this.order.total,
+      });
+    },
+    /** Put the order code in the address bar so the page can be bookmarked or shared. */
+    syncUrlWithOrder() {
+      const code = this.order?.orderCode;
+      if (!code || this.$route.params.orderCode === code) return;
+      this.$router
+        .replace({
+          name: 'orderStatus',
+          params: { commercialUserId: String(this.commercialUserId), orderCode: code },
+        })
+        .catch(() => {});
+    },
+    async loadMyOrders() {
+      this.myOrders = getMyOrders(this.commercialUserId);
+      if (!this.myOrders.length) return;
+      this.myOrders = await refreshOrderStatuses(this.commercialUserId, this.myOrders.slice(0, 5));
+    },
+    openMyOrder(code) {
+      this.orderCodeInput = code;
+      this.searchOrder();
+    },
+    orderStatusLabel(status) {
+      return {
+        Pending: this.$t('orderStatusPending') || 'قيد الانتظار',
+        Processing: this.$t('orderStatusProcessing') || 'قيد التحضير',
+        Ready: this.$t('orderStatusReady') || 'جاهز',
+        Completed: this.$t('orderStatusCompleted') || 'مكتمل',
+        Cancelled: this.$t('cancelled') || 'ملغي',
+      }[status] || status || '';
+    },
+    formatMyOrderDate(at) {
+      if (!at) return '';
+      try {
+        return new Intl.DateTimeFormat(this.$i18n?.locale === 'en' ? 'en-GB' : 'ar-IQ', {
+          day: 'numeric',
+          month: 'short',
+          hour: 'numeric',
+          minute: '2-digit',
+        }).format(new Date(at));
+      } catch (e) {
+        return '';
+      }
+    },
+    async shareTracking() {
+      const code = this.order?.orderCode;
+      if (!code) return;
+      const result = await shareOrCopy(
+        trackingUrl(this.commercialUserId, code),
+        `${this.restaurantName || ''} #${code}`.trim()
+      );
+      if (result === 'copied') {
+        this.shareState = 'copied';
+        if (this.shareTimer) clearTimeout(this.shareTimer);
+        this.shareTimer = setTimeout(() => (this.shareState = ''), 2500);
+      }
+    },
     resetSearch() {
+      this.myOrders = getMyOrders(this.commercialUserId);
       this.order = null;
       this.orderCodeInput = '';
       this.error = null;
@@ -1174,6 +1282,108 @@ export default {
 .os-actions {
   display: flex;
   gap: 0.625rem;
+}
+
+.os-share {
+  width: 100%;
+  margin-bottom: 0.625rem;
+}
+
+/* My orders */
+.os-my {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--os-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.os-my-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
+.os-my-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--os-text);
+}
+
+.os-my-sub {
+  font-size: 0.75rem;
+  color: var(--os-muted);
+}
+
+.os-my-order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--os-border);
+  border-radius: 14px;
+  background: var(--os-surface);
+  font-family: inherit;
+  color: var(--os-text);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.os-my-order:hover {
+  border-color: var(--os-accent);
+  box-shadow: var(--os-shadow);
+}
+
+.os-my-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.os-my-code {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.os-my-date {
+  font-size: 0.75rem;
+  color: var(--os-muted);
+}
+
+.os-my-status {
+  flex-shrink: 0;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: var(--os-accent-soft);
+  color: var(--os-accent-dark);
+}
+
+.os-my-status--processing {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.os-my-status--ready,
+.os-my-status--completed {
+  background: rgba(5, 150, 105, 0.12);
+  color: #047857;
+}
+
+.os-my-status--cancelled {
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
 }
 
 /* Footer */

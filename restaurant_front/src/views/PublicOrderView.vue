@@ -55,6 +55,29 @@
     </div>
 
     <template v-else>
+      <!-- Orders placed from this device that are still in progress -->
+      <div v-if="activeOrders.length" class="po-wrap po-track-list">
+        <router-link
+          v-for="o in activeOrders"
+          :key="o.code"
+          class="po-track"
+          :class="'po-track--' + String(o.status || 'Pending').toLowerCase()"
+          :to="{ name: 'orderStatus', params: { commercialUserId: String(commercialUserId), orderCode: o.code } }"
+        >
+          <span class="po-track-icon" aria-hidden="true">
+            <b-icon :icon="orderStatusIcon(o.status)"></b-icon>
+          </span>
+          <span class="po-track-text">
+            <strong>{{ $t('yourOrder') || 'طلبك' }} <bdi dir="ltr">#{{ o.code }}</bdi></strong>
+            <span>{{ orderStatusLabel(o.status) }}</span>
+          </span>
+          <span class="po-track-cta">
+            {{ $t('trackOrder') || 'تتبع الطلب' }}
+            <b-icon :icon="isLtr ? 'chevron-right' : 'chevron-left'" aria-hidden="true"></b-icon>
+          </span>
+        </router-link>
+      </div>
+
       <!-- Sticky search + categories -->
       <div ref="sticky" class="po-sticky">
         <div class="po-wrap">
@@ -462,6 +485,17 @@
           </div>
 
           <div class="po-modal-actions">
+            <button
+              v-if="orderCode"
+              type="button"
+              class="po-btn po-btn--ghost po-btn--block"
+              @click="shareTracking"
+            >
+              <b-icon :icon="shareState === 'copied' ? 'check2' : 'share'"></b-icon>
+              {{ shareState === 'copied'
+                ? ($t('linkCopied') || 'تم نسخ الرابط')
+                : ($t('shareTrackingLink') || 'مشاركة رابط التتبع') }}
+            </button>
             <router-link
               v-if="orderCode"
               class="po-btn po-btn--primary po-btn--block"
@@ -490,6 +524,13 @@ import { HTTP } from '../http/api.js';
 import CardPaymentWaitModal from '@/components/CardPaymentWaitModal.vue';
 import publicCardPaymentMixin from '@/mixins/publicCardPaymentMixin.js';
 import publicMenuMixin from '@/mixins/publicMenuMixin.js';
+import {
+  getActiveOrders,
+  rememberOrder,
+  refreshOrderStatuses,
+  trackingUrl,
+  shareOrCopy,
+} from '@/utils/myOrders.js';
 import {
   hasItemImage,
   initialOf,
@@ -543,9 +584,14 @@ export default {
       deliveryAddress: '',
       orderNotes: '',
       currency: 'د.ع',
+      activeOrders: [],
+      shareState: '',
     };
   },
   computed: {
+    isLtr() {
+      return this.$i18n && this.$i18n.locale === 'en';
+    },
     cartStorageKey() {
       return `po-cart-${this.commercialUserId}`;
     },
@@ -618,8 +664,15 @@ export default {
     window.addEventListener('keydown', this.onKeydown);
 
     this.loadPaymentCapabilities();
+
+    // "Your order" bar: show what is stored right away, then confirm with the server.
+    this.activeOrders = getActiveOrders(this.commercialUserId);
+    this.refreshActiveOrders();
+    this.activeOrdersTimer = setInterval(this.refreshActiveOrders, 30000);
   },
   beforeDestroy() {
+    if (this.activeOrdersTimer) clearInterval(this.activeOrdersTimer);
+    if (this.shareTimer) clearTimeout(this.shareTimer);
     document.documentElement.classList.remove('public-order-page', 'po-scroll-lock');
     if (this.onKeydown) window.removeEventListener('keydown', this.onKeydown);
     if (this.bumpTimer) clearTimeout(this.bumpTimer);
@@ -639,6 +692,34 @@ export default {
     formatPrice,
     onImageError(item) {
       this.$set(item, 'imageError', true);
+    },
+    async refreshActiveOrders() {
+      const pending = getActiveOrders(this.commercialUserId).slice(0, 3);
+      if (pending.length) await refreshOrderStatuses(this.commercialUserId, pending);
+      this.activeOrders = getActiveOrders(this.commercialUserId).slice(0, 3);
+    },
+    orderStatusLabel(status) {
+      return {
+        Pending: this.$t('pending') || 'قيد الانتظار',
+        Processing: this.$t('processing') || 'قيد التحضير',
+        Ready: this.$t('ready') || 'جاهز',
+      }[status] || this.$t('pending') || 'قيد الانتظار';
+    },
+    orderStatusIcon(status) {
+      return { Processing: 'fire', Ready: 'bag-check-fill' }[status] || 'clock-history';
+    },
+    async shareTracking() {
+      const result = await shareOrCopy(
+        trackingUrl(this.commercialUserId, this.orderCode),
+        `${this.restaurantName || ''} #${this.orderCode}`.trim()
+      );
+      if (result === 'copied') {
+        this.shareState = 'copied';
+        if (this.shareTimer) clearTimeout(this.shareTimer);
+        this.shareTimer = setTimeout(() => (this.shareState = ''), 2500);
+      } else if (result === 'failed') {
+        this.showOrderError(trackingUrl(this.commercialUserId, this.orderCode));
+      }
     },
     /** publicMenuMixin hook: the desktop cart panel never grows past the window bottom. */
     onNavLayout(offset) {
@@ -797,6 +878,14 @@ export default {
 
         if (response.data && !response.data.errorStatus) {
           this.orderCode = response.data.data?.OrderCode || response.data.data?.orderCode || '';
+          if (this.orderCode) {
+            rememberOrder(this.commercialUserId, {
+              code: this.orderCode,
+              status: 'Pending',
+              total: this.cartTotal,
+            });
+            this.activeOrders = getActiveOrders(this.commercialUserId).slice(0, 3);
+          }
           writeJson(CUSTOMER_STORAGE_KEY, {
             name: this.customerName,
             phone: this.customerPhone,
@@ -826,6 +915,7 @@ export default {
       this.attempted = false;
       this.showSuccessModal = false;
       this.orderCode = '';
+      this.shareState = '';
       this.sheetOpen = false;
     },
   },

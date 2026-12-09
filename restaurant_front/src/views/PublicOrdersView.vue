@@ -121,6 +121,32 @@
                   {{ getOrderTypeText(row.item.orderType) }}
                 </span>
               </template>
+              <template #cell(customer)="row">
+                <div v-if="hasCustomerInfo(row.item)" class="customer-cell">
+                  <span v-if="row.item.deliveryCustomerName" class="customer-cell-name">
+                    {{ row.item.deliveryCustomerName }}
+                  </span>
+                  <a
+                    v-if="row.item.deliveryPhoneNumber"
+                    :href="'tel:' + row.item.deliveryPhoneNumber"
+                    class="customer-cell-phone"
+                    dir="ltr"
+                    @click.stop
+                  >
+                    <b-icon icon="telephone" aria-hidden="true"></b-icon>
+                    {{ row.item.deliveryPhoneNumber }}
+                  </a>
+                  <span
+                    v-if="row.item.deliveryAddress"
+                    class="customer-cell-address"
+                    :title="row.item.deliveryAddress"
+                  >
+                    <b-icon icon="geo-alt" aria-hidden="true"></b-icon>
+                    {{ row.item.deliveryAddress }}
+                  </span>
+                </div>
+                <span v-else class="customer-cell-empty">-</span>
+              </template>
               <template #cell(paymentMethod)="row">
                 <span>{{ getPaymentMethodText(row.item.paymentMethod) }}</span>
               </template>
@@ -294,9 +320,16 @@
             </div>
           </div>
 
-          <!-- Delivery Information (if Delivery order) -->
-          <div v-if="selectedOrder.orderType === 'Delivery'" class="order-delivery-section">
-            <h3 class="order-section-title">{{ $t("deliveryInformation") || "معلومات التوصيل" }}</h3>
+          <!-- Customer / delivery information (any order type that has it) -->
+          <div
+            v-if="hasCustomerInfo(selectedOrder) || selectedOrder.notes || selectedOrder.orderType === 'Delivery'"
+            class="order-delivery-section"
+          >
+            <h3 class="order-section-title">
+              {{ selectedOrder.orderType === 'Delivery'
+                ? ($t("deliveryInformation") || "معلومات التوصيل")
+                : ($t("customerDetails") || "بيانات الزبون") }}
+            </h3>
             <div class="order-delivery-grid">
               <div class="order-info-item" v-if="selectedOrder.deliveryCustomerName">
                 <label class="order-info-label">{{ $t("customerName") || "اسم العميل" }}</label>
@@ -304,11 +337,19 @@
               </div>
               <div class="order-info-item" v-if="selectedOrder.deliveryPhoneNumber">
                 <label class="order-info-label">{{ $t("phoneNumber") || "رقم الهاتف" }}</label>
-                <span class="order-info-value">{{ selectedOrder.deliveryPhoneNumber }}</span>
+                <a
+                  class="order-info-value customer-phone-link"
+                  :href="'tel:' + selectedOrder.deliveryPhoneNumber"
+                  dir="ltr"
+                >{{ selectedOrder.deliveryPhoneNumber }}</a>
               </div>
-              <div class="order-info-item" v-if="selectedOrder.deliveryAddress">
+              <div class="order-info-item order-info-item--wide" v-if="selectedOrder.deliveryAddress">
                 <label class="order-info-label">{{ $t("address") || "العنوان" }}</label>
-                <span class="order-info-value">{{ selectedOrder.deliveryAddress }}</span>
+                <span class="order-info-value order-info-value--multiline">{{ selectedOrder.deliveryAddress }}</span>
+              </div>
+              <div class="order-info-item order-info-item--wide" v-if="selectedOrder.notes">
+                <label class="order-info-label">{{ $t("notes") || "ملاحظات" }}</label>
+                <span class="order-info-value order-info-value--multiline">{{ selectedOrder.notes }}</span>
               </div>
               <div class="order-info-item" v-if="selectedOrder.deliveryDriver">
                 <label class="order-info-label">{{ $t("driverName") || "اسم السائق" }}</label>
@@ -448,6 +489,7 @@ export default {
         { key: 'orderCode', label: this.$t("orderCode") || "رقم الطلب" },
         { key: 'insertDate', label: this.$t("date") || "التاريخ" },
         { key: 'orderType', label: this.$t("orderType") || "نوع الطلب" },
+        { key: 'customer', label: this.$t("customer") || "الزبون" },
         { key: 'paymentMethod', label: this.$t("paymentMethod") || "طريقة الدفع" },
         { key: 'itemsCount', label: this.$t("itemsCount") || "العناصر" },
         { key: 'discountAmount', label: this.$t("discountLabel") || "الخصم" },
@@ -491,6 +533,9 @@ export default {
     this.cleanupSignalR();
   },
   methods: {
+    hasCustomerInfo(order) {
+      return !!(order && (order.deliveryCustomerName || order.deliveryPhoneNumber || order.deliveryAddress));
+    },
     async loadOrders() {
       try {
         this.show = true;
@@ -1200,6 +1245,63 @@ export default {
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.customer-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 150px;
+  max-width: 240px;
+  text-align: start;
+  line-height: 1.45;
+}
+
+.customer-cell-name {
+  font-weight: 700;
+}
+
+.customer-cell-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  font-size: 0.85rem;
+  color: var(--primary-color, #002536);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-cell-phone:hover {
+  text-decoration: underline;
+}
+
+.customer-cell-address {
+  font-size: 0.8rem;
+  opacity: 0.8;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.customer-cell-empty {
+  opacity: 0.5;
+}
+
+.order-info-item--wide {
+  grid-column: 1 / -1;
+}
+
+.order-info-value--multiline {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.customer-phone-link {
+  color: var(--primary-color, #002536);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .order-delivery-section {

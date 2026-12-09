@@ -1892,5 +1892,11 @@
   "payOnReceipt": "Pay cash on receipt",
   "restaurantNotFound": "Restaurant not found",
   "viewCart": "View cart",
-  "yourCart": "Your cart"
+  "yourCart": "Your cart",
+  "customer": "Customer",
+  "customerDetails": "Customer details",
+  "yourOrder": "Your order",
+  "shareTrackingLink": "Share tracking link",
+  "myOrders": "My orders",
+  "myOrdersHint": "Orders placed from this device"
 }

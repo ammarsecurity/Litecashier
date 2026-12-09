@@ -1895,5 +1895,11 @@
   "payOnReceipt": "الدفع نقداً عند الاستلام",
   "restaurantNotFound": "المطعم غير موجود",
   "viewCart": "عرض السلة",
-  "yourCart": "سلتك"
+  "yourCart": "سلتك",
+  "customer": "الزبون",
+  "customerDetails": "بيانات الزبون",
+  "yourOrder": "طلبك",
+  "shareTrackingLink": "مشاركة رابط التتبع",
+  "myOrders": "طلباتي",
+  "myOrdersHint": "الطلبات التي أرسلتها من هذا الجهاز"
 }
